@@ -50,6 +50,8 @@ class AppAssets {
 
   static const String launchLightImg = "assets/images/launch_light_image.png";
   static const String launchDarkImg = "assets/images/launch_dark_image.png";
+  static const String amaLogoLight = "assets/icons/ama_logo_light.png";
+  static const String amaLogoDark = "assets/icons/ama_logo_dark.png";
 
   static const String tmInstaImg = "assets/images/tm_inst_img.png";
   static const String tmLinkedInImg = "assets/images/tm_lk_img.png";

@@ -1,12 +1,14 @@
 import 'dart:async';
+
 import 'package:ama_legal_solutions/db/storage/local/local_storage_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 class RealtimeNotificationProvider with ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   StreamSubscription<QuerySnapshot>? _subscription;
+  bool _disposed = false;
 
   bool _hasUnread = false;
   bool get hasUnread => _hasUnread;
@@ -14,83 +16,106 @@ class RealtimeNotificationProvider with ChangeNotifier {
   bool _listenerStarted = false;
   String? _role;
 
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
   /// Restore unread flag from local storage
   Future<void> restoreUnreadState() async {
-    _hasUnread =
-        await LocalStorageHelper.getBool("has_unread_notification") ?? false;
+    try {
+      final stored =
+          await LocalStorageHelper.getBool('has_unread_notification') ?? false;
+      if (_hasUnread != stored) {
+        _hasUnread = stored;
+        _safeNotify();
+      }
+    } catch (_) {}
   }
 
   void onRoleChanged(String? role) {
-    role = role?.toLowerCase();
+    final normalized = role?.trim().toLowerCase();
 
-    if (role == null || role == "guest") {
+    if (normalized == null || normalized.isEmpty || normalized == 'guest') {
       stopListening();
-      clearUnread();
+      unawaited(clearUnread());
       return;
     }
 
-    startListening(role);
+    startListening(normalized);
   }
 
   /// Start listening to Firestore for new notifications
   void startListening(String role) {
-    if (role == "guest" || role == "admin") return;
+    final normalized = role.trim().toLowerCase();
+    if (normalized.isEmpty || normalized == 'guest' || normalized == 'admin') {
+      stopListening();
+      return;
+    }
 
-    // Only restart if role changed or not yet listening
-    if (_role == role && _subscription != null) return;
+    if (_role == normalized && _subscription != null) return;
 
-    stopListening(); // cancel previous listener if any
-    _role = role;
+    stopListening();
+    _role = normalized;
     _listenerStarted = false;
-    print("started listening to this role $_role");
+
     final path = _firestore
-        .collection("notifications")
-        .doc(role)
-        .collection("messages")
-        .orderBy("timestamp", descending: true)
+        .collection('notifications')
+        .doc(normalized)
+        .collection('messages')
+        .orderBy('timestamp', descending: true)
         .limit(1);
 
     _subscription = path.snapshots().listen(
       (snapshot) async {
-        // Skip the first snapshot on startup to avoid "always red dot"
+        if (_disposed) return;
+
         if (!_listenerStarted) {
           _listenerStarted = true;
           return;
         }
 
-        // Only mark unread if a new document is added
         final addedDocs = snapshot.docChanges.where(
           (change) => change.type == DocumentChangeType.added,
         );
 
         if (addedDocs.isNotEmpty) {
           _hasUnread = true;
-          notifyListeners();
-          await LocalStorageHelper.saveBool("has_unread_notification", true);
+          _safeNotify();
+          try {
+            await LocalStorageHelper.saveBool('has_unread_notification', true);
+          } catch (_) {}
         }
       },
-      onError: (e) {
-        debugPrint("Firestore listener error: $e");
+      onError: (Object e) {
+        if (kDebugMode) {
+          debugPrint('RealtimeNotificationProvider listener error: $e');
+        }
       },
     );
   }
 
   /// Clear unread flag
-  void clearUnread() async {
+  Future<void> clearUnread() async {
     _hasUnread = false;
-    notifyListeners();
-    await LocalStorageHelper.saveBool("has_unread_notification", false);
+    _safeNotify();
+    try {
+      await LocalStorageHelper.saveBool('has_unread_notification', false);
+    } catch (_) {}
   }
 
   /// Stop listening
   void stopListening() {
-    _subscription?.cancel();
+    unawaited(_subscription?.cancel());
     _subscription = null;
     _role = null;
+    _listenerStarted = false;
   }
 
   @override
   void dispose() {
+    _disposed = true;
     stopListening();
     super.dispose();
   }

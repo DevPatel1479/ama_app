@@ -1,3 +1,5 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class LeadUserModel {
   final String? id;
   final String? name;
@@ -17,12 +19,12 @@ class LeadUserModel {
 
   factory LeadUserModel.fromJson(Map<String, dynamic> json) {
     return LeadUserModel(
-      id: json['id'] as String?,
-      name: json['name'] as String?,
-      email: json['email'] as String?,
-      phone: json['phone'] as String?,
-      role: json['role'] as String?,
-      state: json['state'] as String?,
+      id: ModelParsers.asNullableString(json['id']),
+      name: ModelParsers.asNullableString(json['name']),
+      email: ModelParsers.asNullableString(json['email']),
+      phone: ModelParsers.asNullableString(json['phone']),
+      role: ModelParsers.asNullableString(json['role']),
+      state: ModelParsers.asNullableString(json['state']),
     );
   }
 

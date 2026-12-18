@@ -1,196 +1,262 @@
 import 'dart:io';
-import 'dart:convert';
+
+import 'package:ama_legal_solutions/api/api_service.dart';
+import 'package:ama_legal_solutions/api/endpoints.dart';
+import 'package:ama_legal_solutions/custom_messages_widgets/custom_flushbar_message.dart';
 import 'package:ama_legal_solutions/db/storage/local/local_storage_helper.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-
-import 'package:ama_legal_solutions/api/endpoints.dart';
-import 'package:ama_legal_solutions/api/api_service.dart';
-import 'package:ama_legal_solutions/custom_messages_widgets/custom_flushbar_message.dart';
 
 class ProfileProvider with ChangeNotifier {
-  final ApiService _apiService = ApiService();
+  final ApiService _apiService;
 
+  ProfileProvider({ApiService? apiService})
+    : _apiService = apiService ?? ApiService();
+
+  bool _disposed = false;
   String? _profilePhotoUrl;
   bool _isLoading = false;
   bool _isUpdating = false;
-  bool _hasProfilePhoto = false; // New state
+  bool _hasProfilePhoto = false;
+  int _photoVersion = 0;
 
   String? get profilePhotoUrl => _profilePhotoUrl;
   bool get isLoading => _isLoading;
   bool get isUpdating => _isUpdating;
   bool get hasProfilePhoto => _hasProfilePhoto;
+  int get photoVersion => _photoVersion;
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  String _cacheKey(String phone, String role) =>
+      'profile_photo_url_${role.trim().toLowerCase()}_${phone.trim()}';
 
   /// Fetch profile photo
   Future<void> fetchProfilePhoto(
     BuildContext context, {
     required String phone,
     required String role,
-    bool forceRefresh = false, // new flag
+    bool forceRefresh = false,
   }) async {
+    if (_isLoading) return;
+    final trimmedPhone = phone.trim();
+    final trimmedRole = role.trim();
+    if (trimmedPhone.isEmpty || trimmedRole.isEmpty) return;
+
     _isLoading = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
-      final cachedUrl = await LocalStorageHelper.getString('profile_photo_url');
+      final cacheKey = _cacheKey(trimmedPhone, trimmedRole);
+      final cachedUrl = await LocalStorageHelper.getString(cacheKey);
 
-      if (!forceRefresh && cachedUrl != null && cachedUrl.startsWith('https')) {
+      if (!forceRefresh &&
+          cachedUrl != null &&
+          cachedUrl.startsWith('https://')) {
         _profilePhotoUrl = cachedUrl;
         _hasProfilePhoto = true;
-        _isLoading = false;
-        notifyListeners();
         return;
       }
 
       final response = await _apiService.post(Endpoints.getProfilePhoto, {
-        'phone': phone,
-        'role': role,
+        'phone': trimmedPhone,
+        'role': trimmedRole,
       });
 
-      final data = jsonDecode(response.body);
+      final data = ApiService.tryDecodeJsonMap(response.body);
+      final imgUrl = data?['profile_img']?.toString().trim();
 
-      if (data['success'] == true && data['profile_img'] != null) {
-        _profilePhotoUrl = data['profile_img'];
+      if (ApiService.isSuccessStatus(response.statusCode) &&
+          data?['success'] == true &&
+          imgUrl != null &&
+          imgUrl.isNotEmpty) {
+        _profilePhotoUrl = imgUrl;
         _hasProfilePhoto = true;
-
-        // Save to local storage
-        await LocalStorageHelper.saveString(
-          'profile_photo_url',
-          _profilePhotoUrl!,
-        );
+        await LocalStorageHelper.saveString(cacheKey, imgUrl);
+        await LocalStorageHelper.saveString('profile_photo_url', imgUrl);
       } else {
         _profilePhotoUrl = null;
         _hasProfilePhoto = false;
       }
     } catch (e) {
-      _profilePhotoUrl = null;
-      _hasProfilePhoto = false;
-      showCustomMessage(context, e.toString(), true);
+      if (context.mounted) {
+        showCustomMessage(
+          context,
+          ApiService.friendlyError(
+            e,
+            fallback: 'Failed to load profile photo.',
+          ),
+          true,
+        );
+      }
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
   /// Upload new profile photo
-  Future<void> uploadProfilePhoto(
+  Future<bool> uploadProfilePhoto(
     BuildContext context, {
     required String phone,
     required String role,
     required File photo,
   }) async {
+    if (_isUpdating) return false;
     _isUpdating = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
-      final request = http.MultipartRequest(
-        'POST',
-        Uri.parse(Endpoints.uploadProfilePhoto),
+      final response = await _apiService.postMultipart(
+        url: Endpoints.uploadProfilePhoto,
+        fields: {'phone': phone.trim(), 'role': role.trim()},
+        fileField: 'profile_photo',
+        filePath: photo.path,
       );
 
-      request.fields['phone'] = phone;
-      request.fields['role'] = role;
+      final data = ApiService.tryDecodeJsonMap(response.body);
+      final imgUrl = data?['profile_img']?.toString().trim();
 
-      request.files.add(
-        await http.MultipartFile.fromPath('profile_photo', photo.path),
-      );
-
-      final streamedResponse = await request.send();
-      final response = await http.Response.fromStream(streamedResponse);
-      final data = jsonDecode(response.body);
-
-      if (data['success'] == true && data['profile_img'] != null) {
-        _profilePhotoUrl = data['profile_img'];
+      if (ApiService.isSuccessStatus(response.statusCode) &&
+          data?['success'] == true &&
+          imgUrl != null &&
+          imgUrl.isNotEmpty) {
+        _profilePhotoUrl = imgUrl;
         _hasProfilePhoto = true;
+        _photoVersion++;
 
-        await LocalStorageHelper.saveString(
-          'profile_photo_url',
-          _profilePhotoUrl!,
-        );
-        // await fetchProfilePhoto(
-        //   context,
-        //   phone: phone,
-        //   role: role,
-        //   forceRefresh: true, // bypass cache
-        // );
-        notifyListeners();
-        showCustomMessage(
-          context,
-          'Profile photo uploaded successfully!',
-          false,
-        );
+        final cacheKey = _cacheKey(phone, role);
+        await LocalStorageHelper.saveString(cacheKey, imgUrl);
+        await LocalStorageHelper.saveString('profile_photo_url', imgUrl);
+        _safeNotify();
+        if (context.mounted) {
+          showCustomMessage(
+            context,
+            'Profile photo uploaded successfully!',
+            false,
+          );
+        }
+        return true;
       } else {
-        _hasProfilePhoto = false;
+        if (context.mounted) {
+          showCustomMessage(
+            context,
+            ApiService.extractErrorMessage(
+              response,
+              fallback: 'Failed to upload profile photo',
+            ),
+            true,
+          );
+        }
+        return false;
+      }
+    } catch (e) {
+      if (context.mounted) {
         showCustomMessage(
           context,
-          data['message'] ?? 'Failed to upload profile photo',
+          ApiService.friendlyError(
+            e,
+            fallback: 'Failed to upload profile photo.',
+          ),
           true,
         );
       }
-    } catch (e) {
-      _hasProfilePhoto = false;
-      showCustomMessage(context, e.toString(), true);
+      return false;
     } finally {
       _isUpdating = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
   /// Update (replace) profile photo
-  Future<void> updateProfilePhoto(
+  Future<bool> updateProfilePhoto(
     BuildContext context, {
     required String phone,
     required String role,
     required File newPhoto,
   }) async {
+    if (_isUpdating) return false;
     _isUpdating = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
-      final request = http.MultipartRequest(
-        'POST',
-        Uri.parse(Endpoints.updateProfilePhoto),
+      final response = await _apiService.postMultipart(
+        url: Endpoints.updateProfilePhoto,
+        fields: {'phone': phone.trim(), 'role': role.trim()},
+        fileField: 'profile_photo',
+        filePath: newPhoto.path,
       );
 
-      request.fields['phone'] = phone;
-      request.fields['role'] = role;
+      final data = ApiService.tryDecodeJsonMap(response.body);
+      final imgUrl = data?['profile_img']?.toString().trim();
 
-      request.files.add(
-        await http.MultipartFile.fromPath('profile_photo', newPhoto.path),
-      );
-
-      final streamedResponse = await request.send();
-      final response = await http.Response.fromStream(streamedResponse);
-      final data = jsonDecode(response.body);
-
-      if (data['success'] == true && data['profile_img'] != null) {
-        _profilePhotoUrl = data['profile_img'];
+      if (ApiService.isSuccessStatus(response.statusCode) &&
+          data?['success'] == true &&
+          imgUrl != null &&
+          imgUrl.isNotEmpty) {
+        _profilePhotoUrl = imgUrl;
         _hasProfilePhoto = true;
-        // print("updated profile photo url $_profilePhotoUrl");
-        await LocalStorageHelper.saveString(
-          'profile_photo_url',
-          _profilePhotoUrl!,
-        );
+        _photoVersion++;
 
-        showCustomMessage(
-          context,
-          'Profile photo updated successfully!',
-          false,
-        );
+        final cacheKey = _cacheKey(phone, role);
+        await LocalStorageHelper.saveString(cacheKey, imgUrl);
+        await LocalStorageHelper.saveString('profile_photo_url', imgUrl);
+        _safeNotify();
+
+        if (context.mounted) {
+          showCustomMessage(
+            context,
+            'Profile photo updated successfully!',
+            false,
+          );
+        }
+        return true;
       } else {
-        _hasProfilePhoto = false;
+        if (context.mounted) {
+          showCustomMessage(
+            context,
+            ApiService.extractErrorMessage(
+              response,
+              fallback: 'Failed to update profile photo',
+            ),
+            true,
+          );
+        }
+        return false;
+      }
+    } catch (e) {
+      if (context.mounted) {
         showCustomMessage(
           context,
-          data['message'] ?? 'Failed to update profile photo',
+          ApiService.friendlyError(
+            e,
+            fallback: 'Failed to update profile photo.',
+          ),
           true,
         );
       }
-    } catch (e) {
-      _hasProfilePhoto = false;
-      showCustomMessage(context, e.toString(), true);
+      return false;
     } finally {
       _isUpdating = false;
-      notifyListeners();
+      _safeNotify();
     }
+  }
+
+  void clear() {
+    _profilePhotoUrl = null;
+    _hasProfilePhoto = false;
+    _isLoading = false;
+    _isUpdating = false;
+    _photoVersion = 0;
+    _safeNotify();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

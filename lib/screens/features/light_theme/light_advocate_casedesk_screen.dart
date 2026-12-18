@@ -1,6 +1,7 @@
 import 'package:ama_legal_solutions/config/constants/app_assets_constants.dart';
 import 'package:ama_legal_solutions/custom_widgets/bottom_navigation.dart';
 import 'package:ama_legal_solutions/custom_widgets/golden_light_theme_layout.dart';
+import 'package:ama_legal_solutions/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -41,8 +42,8 @@ class _LightAdvocateCasedeskScreenState
   @override
   Widget build(BuildContext context) {
     SystemChrome.setSystemUIOverlayStyle(
-      SystemUiOverlayStyle(
-        statusBarColor: Color(0xFFD29F2A),
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
       ),
@@ -51,53 +52,48 @@ class _LightAdvocateCasedeskScreenState
     final screenHeight = MediaQuery.of(context).size.height;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFFBF7EE),
       body: SafeArea(
         child: GradientTopLayout(
           screenName: "home",
           headerContent: Container(
             width: double.infinity,
-
             padding: EdgeInsets.symmetric(
               horizontal: screenWidth * 0.04,
               vertical: screenHeight * 0.015,
             ),
-            decoration: BoxDecoration(
-              color: const Color(0xFFD29F2A),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(screenWidth * 0.07), // ~responsive
-                bottomRight: Radius.circular(screenWidth * 0.07), // ~responsive
-              ),
+            decoration: const BoxDecoration(
+              color: Color(0xFFFBF7EE),
+              border: Border(bottom: BorderSide(color: Color(0xFFEAE0CD))),
             ),
-
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Top Bar
                 Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: screenWidth * 0.04,
-                    vertical: screenHeight * 0.015,
+                    horizontal: screenWidth * 0.02,
+                    vertical: screenHeight * 0.008,
                   ),
                   child: Row(
                     children: [
                       GestureDetector(
-                        onTap: () => Navigator.pop(context),
+                        onTap: () => AppNavigation.goBack(context),
                         child: Image.asset(
                           AppAssets.backArrowIcon,
-                          width: screenWidth * 0.05,
-                          height: screenWidth * 0.05,
+                          width: screenWidth * 0.055,
+                          height: screenWidth * 0.055,
                           fit: BoxFit.contain,
-                          color: Colors.black,
+                          color: const Color(0xFF2D2319),
                         ),
                       ),
-                      SizedBox(width: screenWidth * 0.12),
+                      SizedBox(width: screenWidth * 0.04),
                       Text(
                         "My Casedesk",
                         style: GoogleFonts.outfit(
-                          fontSize: screenWidth * 0.065,
+                          fontSize: screenWidth * 0.058,
                           fontWeight: FontWeight.w600,
-                          color: Colors.black,
+                          color: const Color(0xFF2D2319),
                         ),
                       ),
                     ],
@@ -107,164 +103,166 @@ class _LightAdvocateCasedeskScreenState
             ),
           ),
 
-          fixedPositionWidget:
-              // SizedBox(height: screenHeight * 0.03),
-              Column(
-                children: [
-                  // Primary Toggle bar (My Case / Bank Details)
-                  SizedBox(height: screenHeight * 0.02),
-                  Center(
-                    child: Container(
-                      width: screenWidth * 0.8,
-                      height: screenHeight * 0.06,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(25),
-                        color: Colors.white,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () =>
-                                  setState(() => isMyCaseActive = true),
-                              child: Container(
-                                margin: EdgeInsets.all(screenWidth * 0.01),
-                                decoration: BoxDecoration(
-                                  color: isMyCaseActive
-                                      ? const Color(0xFFD29F2A)
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  "My Case",
-                                  style: GoogleFonts.outfit(
-                                    fontSize: screenWidth * 0.04,
-                                    fontWeight: FontWeight.w400,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () =>
-                                  setState(() => isMyCaseActive = false),
-                              child: Container(
-                                margin: EdgeInsets.all(screenWidth * 0.01),
-                                decoration: BoxDecoration(
-                                  color: !isMyCaseActive
-                                      ? const Color(0xFFD29F2A)
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  "Bank Details",
-                                  style: GoogleFonts.outfit(
-                                    fontSize: screenWidth * 0.04,
-                                    fontWeight: FontWeight.w400,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+          fixedPositionWidget: Column(
+            children: [
+              // Primary Toggle bar (My Case / Bank Details)
+              SizedBox(height: screenHeight * 0.02),
+              Center(
+                child: Container(
+                  width: screenWidth * 0.8,
+                  height: screenHeight * 0.06,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(25),
+                    color: Colors.white,
+                    border: Border.all(color: const Color(0xFFE9DFCC)),
                   ),
-
-                  SizedBox(height: screenHeight * 0.025),
-
-                  // Secondary toggle row (Pending / Resolved) only for My Case
-                  if (isMyCaseActive)
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: screenWidth * 0.15,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          // Pending
-                          GestureDetector(
-                            onTap: () => setState(() => isPendingActive = true),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    left: screenWidth * 0.02,
-                                  ),
-                                  child: Text(
-                                    "Pending",
-                                    style: GoogleFonts.outfit(
-                                      fontSize: screenWidth * 0.04,
-                                      fontWeight: FontWeight.w500,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: 6),
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    left: screenWidth * 0.03,
-                                  ), // adjust as needed
-                                  child: Container(
-                                    width: screenWidth * 0.15,
-                                    height: 2,
-                                    color: isPendingActive
-                                        ? Colors.black
-                                        : Colors.transparent,
-                                  ),
-                                ),
-                              ],
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => isMyCaseActive = true),
+                          child: Container(
+                            margin: EdgeInsets.all(screenWidth * 0.01),
+                            decoration: BoxDecoration(
+                              color: isMyCaseActive
+                                  ? const Color(0xFF2D2319)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              "My Case",
+                              style: GoogleFonts.outfit(
+                                fontSize: screenWidth * 0.04,
+                                fontWeight: FontWeight.w500,
+                                color: isMyCaseActive
+                                    ? const Color(0xFFFFFBF1)
+                                    : const Color(0xFF5F5347),
+                              ),
                             ),
                           ),
-                          // Resolved
-                          GestureDetector(
-                            onTap: () =>
-                                setState(() => isPendingActive = false),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    right: screenWidth * 0.02,
-                                  ),
-                                  child: Text(
-                                    "Resolved",
-                                    style: GoogleFonts.outfit(
-                                      fontSize: screenWidth * 0.04,
-                                      fontWeight: FontWeight.w500,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: 6),
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    right: screenWidth * 0.01,
-                                  ),
-                                  child: Container(
-                                    width: screenWidth * 0.15,
-                                    height: 2,
-                                    color: !isPendingActive
-                                        ? Colors.black
-                                        : Colors.transparent,
-                                  ),
-                                ),
-                              ],
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => isMyCaseActive = false),
+                          child: Container(
+                            margin: EdgeInsets.all(screenWidth * 0.01),
+                            decoration: BoxDecoration(
+                              color: !isMyCaseActive
+                                  ? const Color(0xFF2D2319)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              "Bank Details",
+                              style: GoogleFonts.outfit(
+                                fontSize: screenWidth * 0.04,
+                                fontWeight: FontWeight.w500,
+                                color: !isMyCaseActive
+                                    ? const Color(0xFFFFFBF1)
+                                    : const Color(0xFF5F5347),
+                              ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-
-                  SizedBox(height: screenHeight * 0.03),
-                ],
+                    ],
+                  ),
+                ),
               ),
+
+              SizedBox(height: screenHeight * 0.025),
+
+              // Secondary toggle row (Pending / Resolved) only for My Case
+              if (isMyCaseActive)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: screenWidth * 0.15),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Pending
+                      GestureDetector(
+                        onTap: () => setState(() => isPendingActive = true),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.only(
+                                left: screenWidth * 0.02,
+                              ),
+                              child: Text(
+                                "Pending",
+                                style: GoogleFonts.outfit(
+                                  fontSize: screenWidth * 0.04,
+                                  fontWeight: FontWeight.w600,
+                                  color: isPendingActive
+                                      ? const Color(0xFF2D2319)
+                                      : const Color(0xFF766A5C),
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: 6),
+                            Padding(
+                              padding: EdgeInsets.only(
+                                left: screenWidth * 0.03,
+                              ),
+                              child: Container(
+                                width: screenWidth * 0.15,
+                                height: 2.5,
+                                color: isPendingActive
+                                    ? const Color(0xFFE2BC42)
+                                    : Colors.transparent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Resolved
+                      GestureDetector(
+                        onTap: () => setState(() => isPendingActive = false),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.only(
+                                right: screenWidth * 0.02,
+                              ),
+                              child: Text(
+                                "Resolved",
+                                style: GoogleFonts.outfit(
+                                  fontSize: screenWidth * 0.04,
+                                  fontWeight: FontWeight.w600,
+                                  color: !isPendingActive
+                                      ? const Color(0xFF2D2319)
+                                      : const Color(0xFF766A5C),
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: 6),
+                            Padding(
+                              padding: EdgeInsets.only(
+                                right: screenWidth * 0.01,
+                              ),
+                              child: Container(
+                                width: screenWidth * 0.15,
+                                height: 2.5,
+                                color: !isPendingActive
+                                    ? const Color(0xFFE2BC42)
+                                    : Colors.transparent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              SizedBox(height: screenHeight * 0.03),
+            ],
+          ),
           child:
               // Content Section - scrollable
               isMyCaseActive
@@ -277,7 +275,8 @@ class _LightAdvocateCasedeskScreenState
                               "No Pending queries",
                               style: GoogleFonts.outfit(
                                 fontSize: screenWidth * 0.05,
-                                color: Colors.black,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF2D2319),
                               ),
                             ),
                             SizedBox(height: screenHeight * 0.01),
@@ -285,7 +284,7 @@ class _LightAdvocateCasedeskScreenState
                               "All queries in the system have been resolved!",
                               style: GoogleFonts.outfit(
                                 fontSize: screenWidth * 0.035,
-                                color: Colors.black,
+                                color: const Color(0xFF766A5C),
                               ),
                             ),
                           ],
@@ -306,220 +305,208 @@ class _LightAdvocateCasedeskScreenState
                               bottom: screenHeight * 0.02,
                             ),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                colors: [
-                                  Color.fromRGBO(210, 159, 42, 0.65),
-                                  Color.fromRGBO(255, 255, 255, 0.65),
-                                ],
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFE9DFCC),
                               ),
-                              borderRadius: BorderRadius.circular(20),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color.fromRGBO(45, 35, 25, 0.06),
+                                  blurRadius: 12,
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
                             ),
-                            child: Container(
-                              margin: const EdgeInsets.all(
-                                1.5,
-                              ), // Thin gradient border effect
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF2D2319),
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              padding: EdgeInsets.all(screenWidth * 0.04),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Top row: Client icon and Resolved tag
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
+                            padding: EdgeInsets.all(screenWidth * 0.04),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Top row: Client icon and Resolved tag
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Image.asset(
+                                          AppAssets.portfolioIcon,
+                                          width: screenWidth * 0.05,
+                                          height: screenWidth * 0.05,
+                                          color: const Color(0xFF2D2319),
+                                        ),
+                                        SizedBox(width: screenWidth * 0.03),
+                                        Text(
+                                          "Client: TestDp Demo",
+                                          style: GoogleFonts.outfit(
+                                            fontSize: screenWidth * 0.04,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF2D2319),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Container(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: screenHeight * 0.004,
+                                        horizontal: screenWidth * 0.035,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0x1A1F7A4D),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: const Color(0xFF1F7A4D),
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        "Resolved",
+                                        style: GoogleFonts.outfit(
+                                          fontSize: screenWidth * 0.03,
+                                          fontWeight: FontWeight.w500,
+                                          color: const Color(0xFF1F7A4D),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(height: screenHeight * 0.015),
+                                // Client Phone
+                                Text(
+                                  "Client Phone: 1122334455",
+                                  style: GoogleFonts.outfit(
+                                    fontSize: screenWidth * 0.033,
+                                    fontWeight: FontWeight.w400,
+                                    color: const Color(0xFF5F5347),
+                                  ),
+                                ),
+                                SizedBox(height: screenHeight * 0.015),
+                                // Advocate Info
+                                Row(
+                                  children: [
+                                    Image.asset(
+                                      AppAssets.advocateIcon,
+                                      width: screenWidth * 0.05,
+                                      height: screenWidth * 0.05,
+                                      color: const Color(0xFF9A7408),
+                                    ),
+                                    SizedBox(width: screenWidth * 0.03),
+                                    Text(
+                                      "Advocate: Patel",
+                                      style: GoogleFonts.outfit(
+                                        fontSize: screenWidth * 0.04,
+                                        fontWeight: FontWeight.w500,
+                                        color: const Color(0xFF2D2319),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(height: screenHeight * 0.015),
+
+                                // First Remarks Box - Admin’s Remarks with nested text
+                                Container(
+                                  width: screenWidth * 0.85,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF3EBDD),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: const Color(0xFFE9DFCC),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: screenHeight * 0.015,
+                                    horizontal: screenWidth * 0.04,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
                                           Image.asset(
-                                            AppAssets.portfolioIcon,
-                                            width: screenWidth * 0.05,
-                                            height: screenWidth * 0.05,
+                                            AppAssets.remarksIcon,
+                                            width: screenWidth * 0.06,
+                                            height: screenWidth * 0.06,
+                                            color: const Color(0xFF9A7408),
                                           ),
                                           SizedBox(width: screenWidth * 0.03),
                                           Text(
-                                            "Client: TestDp Demo",
+                                            "Admin’s Remarks",
                                             style: GoogleFonts.outfit(
                                               fontSize: screenWidth * 0.04,
-                                              fontWeight: FontWeight.w500,
-                                              color: Colors.white,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF2D2319),
                                             ),
                                           ),
                                         ],
                                       ),
-                                      Container(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: screenHeight * 0.004,
-                                          horizontal: screenWidth * 0.04,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0x33FFFFFF),
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                          border: Border.all(
-                                            color: const Color(0xFF04C527),
-                                            width: 1,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          "Resolved",
-                                          style: GoogleFonts.outfit(
-                                            fontSize: screenWidth * 0.03,
-                                            fontWeight: FontWeight.w400,
-                                            color: const Color(0xFF04C527),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  SizedBox(height: screenHeight * 0.015),
-                                  // Client Phone
-                                  Text(
-                                    "Client Phone: 1122334455",
-                                    style: GoogleFonts.outfit(
-                                      fontSize: screenWidth * 0.03,
-                                      fontWeight: FontWeight.w400,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  SizedBox(height: screenHeight * 0.015),
-                                  // Advocate Info
-                                  Row(
-                                    children: [
-                                      Image.asset(
-                                        AppAssets.advocateIcon,
-                                        width: screenWidth * 0.05,
-                                        height: screenWidth * 0.05,
-                                      ),
-                                      SizedBox(width: screenWidth * 0.03),
+                                      SizedBox(height: screenHeight * 0.008),
                                       Text(
-                                        "Advocate: Patel",
+                                        "new remark from the Admin Side!",
                                         style: GoogleFonts.outfit(
-                                          fontSize: screenWidth * 0.04,
-                                          fontWeight: FontWeight.w500,
-                                          color: Colors.white,
+                                          fontSize: screenWidth * 0.035,
+                                          fontWeight: FontWeight.w400,
+                                          color: const Color(0xFF5F5347),
                                         ),
                                       ),
                                     ],
                                   ),
-                                  SizedBox(height: screenHeight * 0.015),
+                                ),
 
-                                  // First Remarks Box - Admin’s Remarks with nested text
-                                  Container(
-                                    width: screenWidth * 0.85,
-                                    decoration: BoxDecoration(
-                                      color: const Color(
-                                        0x0404C527,
-                                      ), // #04C5270D
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: const Color(
-                                          0xFF04C527,
-                                        ), // #04C527
-                                        width: 1,
-                                      ),
-                                    ),
-                                    padding: EdgeInsets.symmetric(
-                                      vertical: screenHeight * 0.015,
-                                      horizontal: screenWidth * 0.04,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Image.asset(
-                                              AppAssets.remarksIcon,
-                                              width: screenWidth * 0.06,
-                                              height: screenWidth * 0.06,
-                                            ),
-                                            SizedBox(width: screenWidth * 0.03),
-                                            Text(
-                                              "Admin’s Remarks",
-                                              style: GoogleFonts.outfit(
-                                                fontSize: screenWidth * 0.04,
-                                                fontWeight: FontWeight.w500,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        SizedBox(height: screenHeight * 0.008),
-                                        Text(
-                                          "new remark from the Admin Side!",
-                                          style: GoogleFonts.outfit(
-                                            fontSize: screenWidth * 0.035,
-                                            fontWeight: FontWeight.w400,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ],
+                                SizedBox(height: screenHeight * 0.015),
+
+                                // Second Remarks Box
+                                Container(
+                                  width: screenWidth * 0.85,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFBF7EE),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: const Color(0xFFE9DFCC),
+                                      width: 1,
                                     ),
                                   ),
-
-                                  SizedBox(height: screenHeight * 0.015),
-
-                                  // Second Remarks Box - Same style but blue border with nested text
-                                  Container(
-                                    width: screenWidth * 0.85,
-                                    decoration: BoxDecoration(
-                                      color: const Color(
-                                        0x083883F6,
-                                      ), // #8383F60D
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: const Color(
-                                          0xFF8383F6,
-                                        ), // #8383F6
-                                        width: 1,
-                                      ),
-                                    ),
-                                    padding: EdgeInsets.symmetric(
-                                      vertical: screenHeight * 0.015,
-                                      horizontal: screenWidth * 0.04,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Image.asset(
-                                              AppAssets.remarksIcon,
-                                              width: screenWidth * 0.06,
-                                              height: screenWidth * 0.06,
-                                            ),
-                                            SizedBox(width: screenWidth * 0.03),
-                                            Text(
-                                              "Client Queries",
-                                              style: GoogleFonts.outfit(
-                                                fontSize: screenWidth * 0.04,
-                                                fontWeight: FontWeight.w500,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        SizedBox(height: screenHeight * 0.008),
-                                        Text(
-                                          "new Queries from the Client Side!",
-                                          style: GoogleFonts.outfit(
-                                            fontSize: screenWidth * 0.035,
-                                            fontWeight: FontWeight.w400,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: screenHeight * 0.015,
+                                    horizontal: screenWidth * 0.04,
                                   ),
-                                ],
-                              ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Image.asset(
+                                            AppAssets.remarksIcon,
+                                            width: screenWidth * 0.06,
+                                            height: screenWidth * 0.06,
+                                            color: const Color(0xFF9A7408),
+                                          ),
+                                          SizedBox(width: screenWidth * 0.03),
+                                          Text(
+                                            "Client Queries",
+                                            style: GoogleFonts.outfit(
+                                              fontSize: screenWidth * 0.04,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF2D2319),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      SizedBox(height: screenHeight * 0.008),
+                                      Text(
+                                        "new Queries from the Client Side!",
+                                        style: GoogleFonts.outfit(
+                                          fontSize: screenWidth * 0.035,
+                                          fontWeight: FontWeight.w400,
+                                          color: const Color(0xFF5F5347),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           );
                         },
@@ -578,20 +565,17 @@ class BankCard extends StatelessWidget {
     final screenHeight = MediaQuery.of(context).size.height;
 
     return Container(
-      decoration: ShapeDecoration(
-        color: const Color(0xFF2D2319),
-        shape: GradientBoxBorder(
-          gradient: LinearGradient(
-            colors: [
-              const Color.fromRGBO(210, 159, 42, 0.65),
-              const Color.fromRGBO(255, 255, 255, 0.65),
-            ],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE9DFCC)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(45, 35, 25, 0.06),
+            blurRadius: 12,
+            offset: Offset(0, 3),
           ),
-          width: 2,
-          borderRadius: BorderRadius.circular(20),
-        ),
+        ],
       ),
       padding: EdgeInsets.symmetric(
         vertical: screenHeight * 0.025,
@@ -600,15 +584,14 @@ class BankCard extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Left Column
           // Left Column (Labels)
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _bankText("Bank Name"),
-              _bankText("Account Number"),
-              _bankText("Type"),
-              _bankText("Amount"),
+              _bankText("Bank Name", color: const Color(0xFF766A5C)),
+              _bankText("Account Number", color: const Color(0xFF766A5C)),
+              _bankText("Type", color: const Color(0xFF766A5C)),
+              _bankText("Amount", color: const Color(0xFF766A5C)),
             ],
           ),
           // Right Column (Actual Values)
@@ -626,7 +609,7 @@ class BankCard extends StatelessWidget {
     );
   }
 
-  Widget _bankText(String text, {Color color = Colors.white}) {
+  Widget _bankText(String text, {Color color = const Color(0xFF2D2319)}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Text(

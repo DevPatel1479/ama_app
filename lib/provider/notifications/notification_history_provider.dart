@@ -1,19 +1,20 @@
-import 'dart:convert';
-import 'package:ama_legal_solutions/api/endpoints.dart';
-import 'package:ama_legal_solutions/db/storage/local/local_storage_helper.dart'
-    show LocalStorageHelper;
-import 'package:flutter/material.dart';
 import 'package:ama_legal_solutions/api/api_service.dart';
+import 'package:ama_legal_solutions/api/endpoints.dart';
+import 'package:ama_legal_solutions/models/model_parsers.dart';
 import 'package:ama_legal_solutions/models/notifcation_history_model.dart';
+import 'package:flutter/foundation.dart';
 
 class NotificationHistoryProvider extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
+  final ApiService _apiService;
 
-  /// ===== 🔹 State Management =====
-  bool isLoading = false; // for initial loading
-  bool isPaginating = false; // for "load more"
-  bool hasMore = true; // whether more pages exist
-  bool _adminHasFetchedLastSeen = false;
+  NotificationHistoryProvider({ApiService? apiService})
+    : _apiService = apiService ?? ApiService();
+
+  bool _disposed = false;
+  bool isLoading = false;
+  bool isPaginating = false;
+  bool hasMore = true;
+  String? errorMessage;
   List<NotificationHistoryModel> notifications = [];
   int? _adminLastOpenedNotificationTime;
 
@@ -22,109 +23,113 @@ class NotificationHistoryProvider extends ChangeNotifier {
   /// Cursor-based pagination
   String? _lastTimestamp;
 
-  /// Reset before fresh fetch
-  void reset({bool keepLastOpened = true}) {
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  /// Reset before fresh fetch or on logout
+  void reset({bool keepLastOpened = true, bool setLoading = false}) {
     notifications.clear();
     hasMore = true;
     _lastTimestamp = null;
-    _adminHasFetchedLastSeen = false;
-    isLoading = true;
+    errorMessage = null;
+    isLoading = setLoading;
+    isPaginating = false;
     if (!keepLastOpened) {
       _adminLastOpenedNotificationTime = null;
     }
-
-    notifyListeners();
+    _safeNotify();
   }
 
   Future<void> adminFetchLastOpenedNotificationTime({
     required String phone,
   }) async {
+    final trimmed = phone.trim();
+    if (trimmed.isEmpty) return;
     try {
       final response = await _apiService.post(
         Endpoints.adminLastSeenNotification,
-        {"phone": phone},
+        {'phone': trimmed},
       );
-      print(response.body);
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-
-        if (data['success'] == true) {
-          final lastOpened = data['adminLastOpenedNotificationTime'];
-          _adminLastOpenedNotificationTime = lastOpened is int
-              ? lastOpened
-              : int.tryParse(lastOpened.toString());
-          print(
-            'adminLastOpenedNotificationTime: $_adminLastOpenedNotificationTime',
+      if (ApiService.isSuccessStatus(response.statusCode)) {
+        final data = ApiService.tryDecodeJsonMap(response.body);
+        if (data?['success'] == true) {
+          _adminLastOpenedNotificationTime = ModelParsers.asNullableInt(
+            data?['adminLastOpenedNotificationTime'],
           );
+          _safeNotify();
         }
       }
     } catch (e) {
-      debugPrint("Failed to fetch last opened time: $e");
-    } finally {
-      isLoading = false;
-      notifyListeners();
+      if (kDebugMode) {
+        debugPrint('Failed to fetch admin last opened time: $e');
+      }
     }
   }
 
   Future<void> adminUpdateLastOpenedNotificationTime({
     required String phone,
   }) async {
+    final trimmed = phone.trim();
+    if (trimmed.isEmpty) return;
     try {
       final response = await _apiService.post(Endpoints.adminMarkNotification, {
-        "phone": phone,
+        'phone': trimmed,
       });
-      print(response.body);
-
-      // Locally update to avoid refetch
-      _adminLastOpenedNotificationTime =
-          DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      if (ApiService.isSuccessStatus(response.statusCode)) {
+        _adminLastOpenedNotificationTime =
+            DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        _safeNotify();
+      }
     } catch (e) {
-      debugPrint("Failed to update last opened time: $e");
+      if (kDebugMode) {
+        debugPrint('Failed to update admin last opened time: $e');
+      }
     }
   }
 
-  /// ===== 🔹 Fetch User Notification History =====
+  /// Fetch User Notification History with cursor pagination & race guards
   Future<void> fetchUserNotificationHistory(
     String userId, {
     bool loadMore = false,
   }) async {
-    if (isLoading || (loadMore && !hasMore)) return;
-    final phone = await LocalStorageHelper.getString("userPhone");
+    if (userId.trim().isEmpty) return;
+    if (isLoading || isPaginating || (loadMore && !hasMore)) return;
 
+    errorMessage = null;
     if (loadMore) {
       isPaginating = true;
+      _safeNotify();
     } else {
-      isLoading = true;
-      reset(keepLastOpened: true);
+      reset(keepLastOpened: true, setLoading: true);
     }
-    notifyListeners();
 
     try {
       const int pageSize = 10;
-      final apiService = ApiService();
 
-      final queryParams = {
+      final queryParams = <String, String>{
         'pageSize': pageSize.toString(),
-        if (_lastTimestamp != null) 'lastTimestamp': _lastTimestamp!,
+        if (_lastTimestamp != null && _lastTimestamp!.isNotEmpty)
+          'lastTimestamp': _lastTimestamp!,
       };
 
-      final url = Uri.parse(
-        '${Endpoints.getNotificationHistory(userId)}?${Uri(queryParameters: queryParams).query}',
-      );
+      final url =
+          '${Endpoints.getNotificationHistory(userId)}?${Uri(queryParameters: queryParams).query}';
 
-      final response = await apiService.get(url.toString());
-      final Map<String, dynamic> body = json.decode(response.body);
+      final response = await _apiService.get(url);
+      final body = ApiService.tryDecodeJsonMap(response.body);
 
-      if (body['success'] == true) {
-        final List<dynamic> data = body['data'] ?? [];
-        final List<NotificationHistoryModel> fetched = data
-            .map((e) => NotificationHistoryModel.fromJson(e))
-            .toList();
+      if (ApiService.isSuccessStatus(response.statusCode) &&
+          body?['success'] == true) {
+        final fetched = ModelParsers.asMapList(
+          body?['data'],
+        ).map(NotificationHistoryModel.fromJson).toList();
 
         if (!loadMore) {
           notifications = fetched;
         } else {
-          // ✅ avoid duplicates
           final existingIds = notifications.map((n) => n.id).toSet();
           final newItems = fetched
               .where((n) => !existingIds.contains(n.id))
@@ -132,19 +137,35 @@ class NotificationHistoryProvider extends ChangeNotifier {
           notifications.addAll(newItems);
         }
 
-        hasMore = fetched.length == pageSize;
-        _lastTimestamp = body['nextCursor']?.toString();
+        final nextCursor = ModelParsers.asNullableString(body?['nextCursor']);
+        _lastTimestamp = nextCursor;
+        hasMore =
+            fetched.length == pageSize &&
+            nextCursor != null &&
+            nextCursor.isNotEmpty;
       } else {
+        errorMessage = ApiService.extractErrorMessage(
+          response,
+          fallback: 'Failed to load notification history.',
+        );
         hasMore = false;
       }
-    } catch (e, st) {
-      debugPrint("❌ Error fetching user notification history: $e");
-      debugPrintStack(stackTrace: st);
+    } catch (e) {
+      errorMessage = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to load notification history.',
+      );
       hasMore = false;
     } finally {
       isLoading = false;
       isPaginating = false;
-      notifyListeners();
+      _safeNotify();
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

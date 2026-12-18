@@ -1,6 +1,6 @@
 // lib/models/question_model.dart
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:ama_legal_solutions/models/model_parsers.dart';
 
 class Question {
   final String id;
@@ -9,6 +9,7 @@ class Question {
   final String userRole;
   final String phone;
   final String? profileImgUrl;
+  final String? selectedService;
   final String content;
   final int timestamp; // milliseconds since epoch
   final int commentsCount;
@@ -21,7 +22,7 @@ class Question {
     required this.userRole,
     required this.phone,
     this.profileImgUrl,
-
+    this.selectedService,
     required this.content,
     required this.timestamp,
     this.commentsCount = 0,
@@ -29,27 +30,26 @@ class Question {
   });
 
   /// Tolerant factory that accepts Map with different timestamp shapes:
-  /// - Firestore Timestamp
-  /// - int seconds OR milliseconds
-  /// - string numeric (will try parse)
+  /// - Firestore Timestamp or `{_seconds, _nanoseconds}` map
+  /// - int/double seconds OR milliseconds
+  /// - string numeric or ISO date
   factory Question.fromJson(Map<String, dynamic> json) {
     final ts = _parseTimestamp(json['timestamp']);
+    final answerMap = ModelParsers.asMap(json['answer']);
     return Question(
-      id: (json['id'] ?? '').toString(),
-      userId: (json['userId'] ?? '').toString(),
-      userName: (json['userName'] ?? '').toString(),
-      userRole: (json['userRole'] ?? '').toString(),
-      phone: (json['phone'] ?? '').toString(),
-      profileImgUrl: json['profileImgUrl']?.toString(),
-
-      content: (json['content'] ?? '').toString(),
+      id: ModelParsers.asString(json['id']),
+      userId: ModelParsers.asString(json['userId']),
+      userName: ModelParsers.asString(json['userName']),
+      userRole: ModelParsers.asString(json['userRole']),
+      phone: ModelParsers.asString(json['phone']),
+      profileImgUrl: ModelParsers.asNullableString(json['profileImgUrl']),
+      selectedService: ModelParsers.asNullableString(
+        json['selected_service'] ?? json['selectedService'],
+      ),
+      content: ModelParsers.asString(json['content']),
       timestamp: ts,
-      commentsCount: (json['commentsCount'] is int)
-          ? json['commentsCount'] as int
-          : int.tryParse((json['commentsCount'] ?? '0').toString()) ?? 0,
-      answer: json['answer'] != null
-          ? Answer.fromJson(Map<String, dynamic>.from(json['answer']))
-          : null,
+      commentsCount: ModelParsers.asInt(json['commentsCount']),
+      answer: answerMap != null ? Answer.fromJson(answerMap) : null,
     );
   }
 
@@ -61,7 +61,7 @@ class Question {
       'userRole': userRole,
       'phone': phone,
       'profileImgUrl': profileImgUrl,
-
+      if (selectedService != null) 'selected_service': selectedService,
       'content': content,
       'timestamp': timestamp,
       'commentsCount': commentsCount,
@@ -77,7 +77,7 @@ class Question {
     String? userRole,
     String? phone,
     String? profileImgUrl,
-
+    String? selectedService,
     String? content,
     int? timestamp,
     int? commentsCount,
@@ -90,7 +90,7 @@ class Question {
       userRole: userRole ?? this.userRole,
       phone: phone ?? this.phone,
       profileImgUrl: profileImgUrl ?? this.profileImgUrl,
-      
+      selectedService: selectedService ?? this.selectedService,
       content: content ?? this.content,
       timestamp: timestamp ?? this.timestamp,
       commentsCount: commentsCount ?? this.commentsCount,
@@ -100,41 +100,12 @@ class Question {
 
   @override
   String toString() {
-    return 'Question(id: $id, userName: $userName, content: ${content.substring(0, content.length > 30 ? 30 : content.length)})';
+    final runes = content.runes.take(30);
+    return 'Question(id: $id, userName: $userName, content: ${String.fromCharCodes(runes)})';
   }
 
   /// Helper: normalize timestamp into milliseconds since epoch
-  static int _parseTimestamp(dynamic ts) {
-    if (ts == null) return 0;
-    // Firestore Timestamp
-    try {
-      if (ts is Timestamp) {
-        return ts.toDate().millisecondsSinceEpoch;
-      }
-    } catch (_) {}
-    // int (seconds or ms)
-    if (ts is int) {
-      // if looks like seconds (less than 1e12) convert to ms
-      if (ts < 1000000000000) return ts * 1000;
-      return ts;
-    }
-    // string numeric
-    if (ts is String) {
-      final cleaned = ts.trim();
-      final parsed = int.tryParse(cleaned);
-      if (parsed != null) {
-        if (parsed < 1000000000000) return parsed * 1000;
-        return parsed;
-      }
-      // maybe ISO date string
-      try {
-        final dt = DateTime.parse(cleaned);
-        return dt.millisecondsSinceEpoch;
-      } catch (_) {}
-    }
-    // fallback
-    return 0;
-  }
+  static int _parseTimestamp(dynamic ts) => ModelParsers.asEpochMillis(ts);
 }
 
 class Answer {

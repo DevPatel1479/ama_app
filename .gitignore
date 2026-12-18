@@ -39,16 +39,25 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
+# Android Studio / Gradle build artifacts
 /android/app/debug
 /android/app/profile
 /android/app/release
-/android/app/
-/andriod/app/google-services.json
+/android/app/build/
+/android/.kotlin/
+/android/build/
 
-
+# Secrets & signing keys (never commit)
 .env
-
-
+app.env
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist
 android/app/ama-release-key.jks
 android/key.properties
+*.jks
+*.keystore
+
+# Crash dumps, archives & notebook checkpoints
+hs_err_pid*.log
+*.zip
+**/.ipynb_checkpoints/

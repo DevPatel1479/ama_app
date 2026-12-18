@@ -12,14 +12,13 @@ ValueListenable<String?> get globalUserName => _userNameNotifier;
 
 ValueListenable<String?> get globalEmail => _userEmailNotifier;
 
-/// Internal function to safely update the name
+/// Safely updates the global user display name
 void updateGlobalUserName(String? newName) {
-  print("updated user name");
   _userNameNotifier.value = newName;
 }
 
+/// Safely updates the global user email
 void updateGlobalUserEmail(String? newEmail) {
-  print("updated user email");
   _userEmailNotifier.value = newEmail;
 }
 
@@ -29,5 +28,5 @@ void clearGlobals() {
   _userEmailNotifier.value = null;
 }
 
-NotificationReadStateProvider notificationReadStateProvider =
+final NotificationReadStateProvider notificationReadStateProvider =
     NotificationReadStateProvider();

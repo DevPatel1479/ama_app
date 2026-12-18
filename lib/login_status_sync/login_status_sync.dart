@@ -1,62 +1,62 @@
 import 'dart:async';
 
+import 'package:ama_legal_solutions/api/api_service.dart';
 import 'package:ama_legal_solutions/api/endpoints.dart';
 import 'package:ama_legal_solutions/db/storage/local/local_storage_helper.dart';
-
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 
 class LoginStatusSyncService {
   static bool _initialized = false;
 
-  static void syncLoginStatusIfNeeded(String phone) {
-    if (_initialized) return;
-    _initialized = true;
-
-    // Run async but DO NOT await
-    Future.microtask(() async {
-      final isLoggedIn =
-          await LocalStorageHelper.getBool("isUserLoggedIn") ?? false;
-      if (!isLoggedIn) {
-        print("returning user is not logged in  .. ");
-        // user is not logged in → nothing to do
-        return;
-      }
-
-      // 2️⃣ Now check if already inserted
-      final isInserted =
-          await LocalStorageHelper.getBool("isLogInStatusInserted") ?? false;
-
-      if (isInserted) {
-        // already synced once → nothing to do
-        return;
-      }
-      print("isinserted... $isInserted");
-      // 3️⃣ Insert login status
-      updateLoginStatus(phone: phone, logout: false);
-
-      // 4️⃣ Mark as inserted so this never runs again
-      await LocalStorageHelper.saveBool("isLogInStatusInserted", true);
-    });
+  static void reset() {
+    _initialized = false;
   }
 
-  static Future<void> updateLoginStatus({
+  static void syncLoginStatusIfNeeded(String phone) {
+    final trimmedPhone = phone.trim();
+    if (_initialized || trimmedPhone.isEmpty) return;
+    _initialized = true;
+
+    unawaited(_performSync(trimmedPhone));
+  }
+
+  static Future<void> _performSync(String phone) async {
+    try {
+      final isLoggedIn =
+          await LocalStorageHelper.getBool('isUserLoggedIn') ?? false;
+      if (!isLoggedIn) {
+        _initialized = false;
+        return;
+      }
+
+      final isInserted =
+          await LocalStorageHelper.getBool('isLogInStatusInserted') ?? false;
+      if (isInserted) return;
+
+      final synced = await updateLoginStatus(phone: phone, logout: false);
+      if (synced) {
+        await LocalStorageHelper.saveBool('isLogInStatusInserted', true);
+      } else {
+        _initialized = false;
+      }
+    } catch (_) {
+      _initialized = false;
+    }
+  }
+
+  static Future<bool> updateLoginStatus({
     required String phone,
     required bool logout,
   }) async {
-    print("checking login status ... ");
+    final trimmedPhone = phone.trim();
+    if (trimmedPhone.isEmpty || Endpoints.baseUrl.isEmpty) return false;
     try {
-      final uri = Uri.parse("${Endpoints.baseUrl}/login-status");
-
-      http.post(
-        uri,
-        headers: {"Content-Type": "application/json"},
-        body: jsonEncode({"phone": phone, "logout": logout}),
-      );
-
-      // 🔥 no await → fire & forget
+      final response = await ApiService().post(Endpoints.loginStatus, {
+        'phone': trimmedPhone,
+        'logout': logout,
+      });
+      return ApiService.isSuccessStatus(response.statusCode);
     } catch (_) {
-      // intentionally ignored (no UX impact)
+      return false;
     }
   }
 }

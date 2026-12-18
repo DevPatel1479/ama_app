@@ -1,4 +1,5 @@
-// lib/models/notification_model.dart
+// lib/models/notifcation_history_model.dart
+import 'package:ama_legal_solutions/models/model_parsers.dart';
 
 class NotificationHistoryModel {
   final String id;
@@ -19,12 +20,14 @@ class NotificationHistoryModel {
 
   factory NotificationHistoryModel.fromJson(Map<String, dynamic> json) {
     return NotificationHistoryModel(
-      id: json['id'] ?? '',
-      title: json['n_title'] ?? '',
-      body: json['n_body'] ?? '',
-      timestamp: json['timestamp'] ?? 0,
-      sentBy: json['sent_by'],
-      topics: List<dynamic>.from(json['topics'] ?? []),
+      id: ModelParsers.asString(json['id']),
+      title: ModelParsers.asString(json['n_title'] ?? json['title']),
+      body: ModelParsers.asString(json['n_body'] ?? json['body']),
+      timestamp: ModelParsers.asInt(json['timestamp']),
+      sentBy: ModelParsers.asNullableString(json['sent_by']),
+      topics: json['topics'] is List
+          ? List<dynamic>.from(json['topics'] as List)
+          : const [],
     );
   }
 }

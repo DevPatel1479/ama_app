@@ -1,12 +1,13 @@
 // lib/provider/ama/question_provider.dart
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:ama_legal_solutions/api/api_service.dart';
 import 'package:ama_legal_solutions/api/endpoints.dart';
 import 'package:ama_legal_solutions/custom_messages_widgets/custom_flushbar_message.dart';
+import 'package:ama_legal_solutions/models/model_parsers.dart';
 import 'package:ama_legal_solutions/models/question_model.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class QuestionProvider extends ChangeNotifier {
@@ -14,6 +15,9 @@ class QuestionProvider extends ChangeNotifier {
 
   QuestionProvider({required this.apiService});
 
+  static const int _maxRealtimeSubscriptions = 30;
+
+  bool _disposed = false;
   final List<Question> _questions = [];
   List<Question> get questions => List.unmodifiable(_questions);
   final List<Question> _searchResults = [];
@@ -25,18 +29,28 @@ class QuestionProvider extends ChangeNotifier {
   bool _searchHasMore = true;
   bool get searchHasMore => _searchHasMore;
 
-  String _currentSearchTerm = "";
+  String _currentSearchTerm = '';
   String get currentSearchTerm => _currentSearchTerm;
   bool _isLoading = false;
   bool get isLoading => _isLoading;
+  bool _isSilentFetching = false;
+
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
 
   String? _lastVisible;
   bool _hasMore = true;
   bool get hasMore => _hasMore;
 
-  // Subscriptions for per-document realtime updates (used for lazily loaded docs)
+  // Subscriptions for per-document realtime updates (bounded LRU-style map)
   final Map<String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>
   _docSubscriptions = {};
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
   /// --- Public API methods ---
 
@@ -45,47 +59,80 @@ class QuestionProvider extends ChangeNotifier {
     required String term,
     bool reset = false,
   }) async {
-    if (_isSearching) return;
+    if (_isSearching && !reset) return;
 
+    final trimmedTerm = term.trim();
     if (reset) {
       _searchLastVisible = null;
       _searchResults.clear();
       _searchHasMore = true;
-      _currentSearchTerm = term;
+      _currentSearchTerm = trimmedTerm;
     }
 
-    if (!_searchHasMore) return;
+    if (trimmedTerm.isEmpty || !_searchHasMore) {
+      _safeNotify();
+      return;
+    }
 
     _isSearching = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
-      String url = "${Endpoints.searchQuestions}?term=$term&limit=10";
-
-      if (_searchLastVisible != null) {
-        url += "&lastVisible=$_searchLastVisible";
-      }
+      final params = <String, String>{
+        'term': trimmedTerm,
+        'limit': '10',
+        if (_searchLastVisible != null && _searchLastVisible!.isNotEmpty)
+          'lastVisible': _searchLastVisible!,
+      };
+      final url =
+          '${Endpoints.searchQuestions}?${Uri(queryParameters: params).query}';
 
       final response = await apiService.get(url);
-      final data = jsonDecode(response.body);
+      final data = ApiService.tryDecodeJsonMap(response.body);
 
-      if (data['questions'] != null && (data['questions'] as List).isNotEmpty) {
-        final fetched = (data['questions'] as List)
-            .map((q) => Question.fromJson(q))
-            .toList();
-
-        _searchResults.addAll(fetched);
-
-        _searchLastVisible = data['lastVisible'];
-        _searchHasMore = data['lastVisible'] != null;
+      if (ApiService.isSuccessStatus(response.statusCode) && data != null) {
+        final rawList = ModelParsers.asMapList(data['questions']);
+        if (rawList.isNotEmpty) {
+          final fetched = rawList.map(Question.fromJson).toList();
+          final existingIds = _searchResults.map((q) => q.id).toSet();
+          _searchResults.addAll(
+            fetched.where((q) => !existingIds.contains(q.id)),
+          );
+          _searchLastVisible = ModelParsers.asNullableString(
+            data['lastVisible'],
+          );
+          _searchHasMore =
+              _searchLastVisible != null && _searchLastVisible!.isNotEmpty;
+        } else {
+          _searchHasMore = false;
+        }
+      } else if (response.statusCode == 404) {
+        // Backend returns 404 when no matching questions are found
+        _searchHasMore = false;
       } else {
         _searchHasMore = false;
+        if (context.mounted) {
+          showCustomMessage(
+            context,
+            ApiService.extractErrorMessage(
+              response,
+              fallback: 'Failed to search questions.',
+            ),
+            true,
+          );
+        }
       }
     } catch (e) {
-      showCustomMessage(context, "Search error: $e", true);
+      if (context.mounted) {
+        showCustomMessage(
+          context,
+          ApiService.friendlyError(e, fallback: 'Failed to search questions.'),
+          true,
+        );
+      }
     } finally {
       _isSearching = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -96,44 +143,65 @@ class QuestionProvider extends ChangeNotifier {
   }) async {
     if (_isLoading) return;
     _isLoading = true;
-    notifyListeners();
+    _errorMessage = null;
 
     if (reset) {
       _lastVisible = null;
       _questions.clear();
       _hasMore = true;
+      await _cancelAllDocSubscriptions();
     }
+    _safeNotify();
 
     try {
-      String url = "${Endpoints.getAllQuestions}?limit=10";
-      if (_lastVisible != null) url += "&lastVisible=$_lastVisible";
+      final params = <String, String>{
+        'limit': '10',
+        if (_lastVisible != null && _lastVisible!.isNotEmpty)
+          'lastVisible': _lastVisible!,
+      };
+      final url =
+          '${Endpoints.getAllQuestions}?${Uri(queryParameters: params).query}';
 
       final response = await apiService.get(url);
-      final data = jsonDecode(response.body);
+      final data = ApiService.tryDecodeJsonMap(response.body);
 
-      if (data['questions'] != null && (data['questions'] as List).isNotEmpty) {
-        final List<Question> fetchedQuestions = (data['questions'] as List)
-            .map((q) => Question.fromJson(q))
-            .toList();
+      if (ApiService.isSuccessStatus(response.statusCode) && data != null) {
+        final rawList = ModelParsers.asMapList(data['questions']);
+        if (rawList.isNotEmpty) {
+          final fetchedQuestions = rawList.map(Question.fromJson).toList();
+          for (final q in fetchedQuestions) {
+            _upsertLocal(q);
+          }
+          _lastVisible = ModelParsers.asNullableString(data['lastVisible']);
+          _hasMore = _lastVisible != null && _lastVisible!.isNotEmpty;
 
-        // Add using upsert to avoid duplicates
-        for (final q in fetchedQuestions) {
-          _upsertLocal(q);
+          final newIds = fetchedQuestions.map((q) => q.id).toList();
+          _subscribeToDocIds(newIds);
+        } else {
+          _hasMore = false;
         }
-
-        // Save cursor and hasMore
-        _lastVisible = data['lastVisible'];
-        _hasMore = data['lastVisible'] != null;
-
-        // Start realtime doc subscriptions for newly fetched docs (so lazy-loaded docs also get realtime)
-        final newIds = fetchedQuestions.map((q) => q.id).toList();
-        _subscribeToDocIds(newIds);
+      } else {
+        final msg = ApiService.extractErrorMessage(
+          response,
+          fallback: 'Failed to load questions.',
+        );
+        _errorMessage = msg;
+        if (context.mounted) {
+          showCustomMessage(context, msg, true);
+        }
       }
     } catch (e) {
-      showCustomMessage(context, "Error fetching questions: $e", true);
+      final msg = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to load questions.',
+      );
+      _errorMessage = msg;
+      if (context.mounted) {
+        showCustomMessage(context, msg, true);
+      }
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -142,137 +210,188 @@ class QuestionProvider extends ChangeNotifier {
     BuildContext context, {
     bool reset = false,
   }) async {
+    if (_isSilentFetching || _isLoading) return;
+    _isSilentFetching = true;
+
     if (reset) {
       _lastVisible = null;
       _questions.clear();
       _hasMore = true;
+      await _cancelAllDocSubscriptions();
     }
 
     try {
-      String url = "${Endpoints.getAllQuestions}?limit=10";
-      if (_lastVisible != null) url += "&lastVisible=$_lastVisible";
+      final params = <String, String>{
+        'limit': '10',
+        if (_lastVisible != null && _lastVisible!.isNotEmpty)
+          'lastVisible': _lastVisible!,
+      };
+      final url =
+          '${Endpoints.getAllQuestions}?${Uri(queryParameters: params).query}';
 
       final response = await apiService.get(url);
-      final data = jsonDecode(response.body);
+      final data = ApiService.tryDecodeJsonMap(response.body);
 
-      if (data['questions'] != null && (data['questions'] as List).isNotEmpty) {
-        final List<Question> fetchedQuestions = (data['questions'] as List)
-            .map((q) => Question.fromJson(q))
-            .toList();
+      if (ApiService.isSuccessStatus(response.statusCode) && data != null) {
+        final rawList = ModelParsers.asMapList(data['questions']);
+        if (rawList.isNotEmpty) {
+          final fetchedQuestions = rawList.map(Question.fromJson).toList();
+          for (final q in fetchedQuestions) {
+            _upsertLocal(q);
+          }
+          _lastVisible = ModelParsers.asNullableString(data['lastVisible']);
+          _hasMore = _lastVisible != null && _lastVisible!.isNotEmpty;
 
-        for (final q in fetchedQuestions) {
-          _upsertLocal(q);
+          final newIds = fetchedQuestions.map((q) => q.id).toList();
+          _subscribeToDocIds(newIds);
+        } else {
+          _hasMore = false;
         }
-
-        _lastVisible = data['lastVisible'];
-        _hasMore = data['lastVisible'] != null;
-
-        final newIds = fetchedQuestions.map((q) => q.id).toList();
-        _subscribeToDocIds(newIds);
       }
     } catch (_) {
-      // silent
+      // silent background refresh
     } finally {
-      notifyListeners();
+      _isSilentFetching = false;
+      _safeNotify();
     }
   }
 
-  /// Create a new question
-  Future<void> createQuestion(
+  /// Create a new question (returns true when created with HTTP 2xx)
+  Future<bool> createQuestion(
     BuildContext context, {
     required String userId,
     required String userName,
     required String userRole,
-
     required String phone,
     String? profileImgUrl,
-
     required String content,
   }) async {
-    try {
-      _isLoading = true;
-      notifyListeners();
+    if (_isLoading) return false;
+    _isLoading = true;
+    _safeNotify();
 
+    try {
       final body = {
-        "userId": userId,
-        "userName": userName,
-        "userRole": userRole,
-        "phone": phone,
-        "profileImgUrl": profileImgUrl,
-        "content": content,
+        'userId': userId,
+        'userName': userName,
+        'userRole': userRole,
+        'phone': phone,
+        'profileImgUrl': profileImgUrl,
+        'content': content.trim(),
       };
 
-      // final response = await apiService.post(Endpoints.createQuestion, body);
       final response = await apiService.post(Endpoints.createQuestion, body);
+      final data = ApiService.tryDecodeJsonMap(response.body);
 
-      if (response.statusCode == 201) {
-        final data = jsonDecode(response.body);
+      if (ApiService.isSuccessStatus(response.statusCode) && data != null) {
         final q = Question.fromJson(data);
-
-        _questions.insert(0, q);
-        // subscribe to this doc so realtime updates reflect immediately
+        _upsertLocal(q);
         _subscribeToDocIds([q.id]);
-        showCustomMessage(context, "Question added successfully", false);
+        if (context.mounted) {
+          showCustomMessage(context, 'Question added successfully', false);
+        }
+        return true;
       } else {
-        final data = jsonDecode(response.body);
+        if (context.mounted) {
+          showCustomMessage(
+            context,
+            ApiService.extractErrorMessage(
+              response,
+              fallback: 'Failed to add question',
+            ),
+            true,
+          );
+        }
+        return false;
+      }
+    } catch (e) {
+      if (context.mounted) {
         showCustomMessage(
           context,
-          data['error'] ?? "Failed to add question",
+          ApiService.friendlyError(e, fallback: 'Failed to add question.'),
           true,
         );
       }
-    } catch (e) {
-      showCustomMessage(context, "Error: $e", true);
+      return false;
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
-  /// Add answer to a question
-  Future<void> addAnswer(
+  /// Add answer to a question (includes questionOwnerPhone so notifications fire)
+  Future<bool> addAnswer(
     BuildContext context, {
     required String questionId,
     required String content,
     required String answeredBy,
     required String role,
+    String? questionOwnerPhone,
   }) async {
-    try {
-      _isLoading = true;
-      notifyListeners();
+    if (_isLoading) return false;
+    _isLoading = true;
+    _safeNotify();
 
-      final body = {"content": content, "answeredBy": answeredBy, "role": role};
+    try {
+      final existingIdx = _questions.indexWhere((q) => q.id == questionId);
+      final ownerPhone =
+          questionOwnerPhone ??
+          (existingIdx != -1 ? _questions[existingIdx].phone : '');
+
+      final body = {
+        'content': content.trim(),
+        'answeredBy': answeredBy,
+        'role': role,
+        if (ownerPhone.trim().isNotEmpty)
+          'questionOwnerPhone': ownerPhone.trim(),
+      };
       final response = await apiService.post(
         Endpoints.addAnswer(questionId),
         body,
       );
+      final data = ApiService.tryDecodeJsonMap(response.body);
+      final answerMap = ModelParsers.asMap(data?['answer']);
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body)['answer'];
+      if (ApiService.isSuccessStatus(response.statusCode) &&
+          answerMap != null) {
         final index = _questions.indexWhere((q) => q.id == questionId);
         if (index != -1) {
           _questions[index] = _questions[index].copyWith(
-            answer: Answer.fromJson(data),
+            answer: Answer.fromJson(answerMap),
           );
         }
-        showCustomMessage(context, "Answer added successfully", false);
+        if (context.mounted) {
+          showCustomMessage(context, 'Answer added successfully', false);
+        }
+        return true;
       } else {
-        final data = jsonDecode(response.body);
+        if (context.mounted) {
+          showCustomMessage(
+            context,
+            ApiService.extractErrorMessage(
+              response,
+              fallback: 'Failed to add answer',
+            ),
+            true,
+          );
+        }
+        return false;
+      }
+    } catch (e) {
+      if (context.mounted) {
         showCustomMessage(
           context,
-          data['error'] ?? "Failed to add answer",
+          ApiService.friendlyError(e, fallback: 'Failed to add answer.'),
           true,
         );
       }
-    } catch (e) {
-      showCustomMessage(context, "Error: $e", true);
+      return false;
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
-  /// Upsert a question to the local list (insert if not exists, update if exists)
   void _upsertLocal(Question q) {
     final idx = _questions.indexWhere((x) => x.id == q.id);
     if (idx == -1) {
@@ -280,34 +399,36 @@ class QuestionProvider extends ChangeNotifier {
     } else {
       _questions[idx] = q;
     }
-    // keep latest-first order by timestamp
-    _questions.sort((a, b) => (b.timestamp ?? 0).compareTo(a.timestamp ?? 0));
+    _questions.sort((a, b) => b.timestamp.compareTo(a.timestamp));
   }
 
-  /// Public upsert (notifying)
   void upsertQuestion(Question q) {
     _upsertLocal(q);
-    notifyListeners();
+    _safeNotify();
   }
 
-  /// Remove question by id
   void removeQuestionById(String id) {
     final before = _questions.length;
     _questions.removeWhere((q) => q.id == id);
-    final after = _questions.length;
-    if (after != before) {
-      notifyListeners();
+    _searchResults.removeWhere((q) => q.id == id);
+    if (_questions.length != before) {
+      _safeNotify();
     }
-    // if we had an active doc subscription for this id, cancel it
     _unsubscribeDocId(id);
   }
 
-  /// --- Realtime per-document subscriptions for lazily loaded docs ---
+  /// --- Bounded realtime per-document subscriptions ---
 
   void _subscribeToDocIds(List<String> ids) {
+    if (_disposed) return;
     for (final id in ids) {
-      if (id == null) continue;
-      if (_docSubscriptions.containsKey(id)) continue; // already subscribed
+      if (id.isEmpty || _docSubscriptions.containsKey(id)) continue;
+
+      // Enforce cap on open per-document streams to prevent unbounded leaks
+      while (_docSubscriptions.length >= _maxRealtimeSubscriptions) {
+        final oldestKey = _docSubscriptions.keys.first;
+        _unsubscribeDocId(oldestKey);
+      }
 
       final sub = FirebaseFirestore.instance
           .collection('questions')
@@ -315,15 +436,13 @@ class QuestionProvider extends ChangeNotifier {
           .snapshots()
           .listen(
             (docSnap) {
+              if (_disposed) return;
               if (!docSnap.exists) {
-                // doc deleted
                 removeQuestionById(id);
                 return;
               }
 
               final data = docSnap.data() ?? <String, dynamic>{};
-
-              // Normalize fields similarly to when fetching from API
               final map = <String, dynamic>{
                 'id': docSnap.id,
                 'userId': data['userId'],
@@ -333,21 +452,20 @@ class QuestionProvider extends ChangeNotifier {
                 'profileImgUrl': data['profileImgUrl'],
                 'selected_service': data['selected_service'],
                 'content': data['content'],
-                'timestamp': _normalizeTimestampField(data['timestamp']),
+                'timestamp': ModelParsers.asEpochMillis(data['timestamp']),
                 'answer': data['answer'],
                 'commentsCount': data['commentsCount'] ?? 0,
               };
 
               try {
                 final q = Question.fromJson(map);
-                // upsert into local list and notify
                 upsertQuestion(q);
-              } catch (_) {
-                // ignore parse error
-              }
+              } catch (_) {}
             },
-            onError: (e) {
-              // optional logging
+            onError: (Object error) {
+              if (kDebugMode) {
+                debugPrint('Question doc listener error ($id): $error');
+              }
             },
           );
 
@@ -357,36 +475,14 @@ class QuestionProvider extends ChangeNotifier {
 
   void _unsubscribeDocId(String id) {
     final sub = _docSubscriptions.remove(id);
-    sub?.cancel();
+    unawaited(sub?.cancel());
   }
 
-  /// Cancel all doc subscriptions
   Future<void> _cancelAllDocSubscriptions() async {
-    for (final sub in _docSubscriptions.values) {
-      await sub.cancel();
-    }
+    final subs = _docSubscriptions.values.toList();
     _docSubscriptions.clear();
-  }
-
-  // Normalize a timestamp coming from Firestore (Timestamp or int in seconds/ms)
-  int _normalizeTimestampField(dynamic ts) {
-    if (ts == null) return 0;
-    if (ts is int) {
-      if (ts < 1000000000000) return ts * 1000;
-      return ts;
-    }
-    try {
-      // Firestore Timestamp
-      final date = ts.toDate();
-      return date.millisecondsSinceEpoch;
-    } catch (_) {
-      try {
-        final d = (ts as num).toInt();
-        if (d < 1000000000000) return d * 1000;
-        return d;
-      } catch (_) {
-        return 0;
-      }
+    for (final sub in subs) {
+      await sub.cancel();
     }
   }
 
@@ -394,14 +490,30 @@ class QuestionProvider extends ChangeNotifier {
     _searchResults.clear();
     _searchLastVisible = null;
     _searchHasMore = true;
-    _currentSearchTerm = "";
-    notifyListeners();
+    _currentSearchTerm = '';
+    _safeNotify();
   }
 
-  /// Must be called when provider is no longer used
+  void clearAll() {
+    unawaited(_cancelAllDocSubscriptions());
+    _questions.clear();
+    _searchResults.clear();
+    _lastVisible = null;
+    _searchLastVisible = null;
+    _hasMore = true;
+    _searchHasMore = true;
+    _currentSearchTerm = '';
+    _errorMessage = null;
+    _isLoading = false;
+    _isSearching = false;
+    _isSilentFetching = false;
+    _safeNotify();
+  }
+
   @override
   void dispose() {
-    _cancelAllDocSubscriptions();
+    _disposed = true;
+    unawaited(_cancelAllDocSubscriptions());
     super.dispose();
   }
 }

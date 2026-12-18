@@ -1,23 +1,4 @@
-DateTime? _parseFirestoreTimestamp(dynamic value) {
-  if (value == null) return null;
-
-  // Firestore Timestamp map
-  if (value is Map && value.containsKey('_seconds')) {
-    final seconds = value['_seconds'];
-    final nanos = value['_nanoseconds'] ?? 0;
-    return DateTime.fromMillisecondsSinceEpoch(
-      seconds * 1000 + (nanos / 1000000).round(),
-      isUtc: true,
-    ).toLocal();
-  }
-
-  // Already ISO string fallback
-  if (value is String) {
-    return DateTime.tryParse(value);
-  }
-
-  return null;
-}
+import 'package:ama_legal_solutions/models/model_parsers.dart';
 
 class AmaLeadModel {
   final String id;
@@ -65,29 +46,35 @@ class AmaLeadModel {
   });
 
   factory AmaLeadModel.fromJson(Map<String, dynamic> json) {
+    final mobileDigits = (json['mobile']?.toString() ?? '').replaceAll(
+      RegExp(r'[^0-9]'),
+      '',
+    );
     return AmaLeadModel(
-      id: json['id'] ?? '',
-      address: json['address'] ?? '',
-      assignedTo: json['assignedTo'] ?? json['assigned_to'] ?? '',
-      assignedToId: json['assignedToId'] ?? json['assigned_to_id'] ?? '',
-      assignedToRaw: json['assigned_to'] ?? '',
-      date: json['date'] ?? 0,
-      debtRange: json['debt_range'] ?? 0,
-      email: json['email'] ?? '',
-      income: json['income'] ?? 0,
-
-      lastModified: _parseFirestoreTimestamp(json['lastModified']),
-      syncedAt: _parseFirestoreTimestamp(json['synced_at']),
-
-      mobile: int.tryParse(json['mobile']?.toString() ?? '') ?? 0,
-      name: json['name'] ?? '',
-      originalCollection: json['original_collection'] ?? '',
-      originalId: json['original_id'] ?? '',
-      query: json['query'] ?? '',
-      source: json['source'] ?? '',
-      sourceDatabase: json['source_database'] ?? '',
-      status: json['status'] ?? '',
-      syncedDate: json['synced_date'] ?? 0,
+      id: ModelParsers.asString(json['id']),
+      address: ModelParsers.asString(json['address']),
+      assignedTo: ModelParsers.asString(
+        json['assignedTo'] ?? json['assigned_to'],
+      ),
+      assignedToId: ModelParsers.asString(
+        json['assignedToId'] ?? json['assigned_to_id'],
+      ),
+      assignedToRaw: ModelParsers.asString(json['assigned_to']),
+      date: ModelParsers.asInt(json['date']),
+      debtRange: ModelParsers.asInt(json['debt_range']),
+      email: ModelParsers.asString(json['email']),
+      income: ModelParsers.asInt(json['income']),
+      lastModified: ModelParsers.asDateTime(json['lastModified']),
+      syncedAt: ModelParsers.asDateTime(json['synced_at']),
+      mobile: int.tryParse(mobileDigits) ?? 0,
+      name: ModelParsers.asString(json['name']),
+      originalCollection: ModelParsers.asString(json['original_collection']),
+      originalId: ModelParsers.asString(json['original_id']),
+      query: ModelParsers.asString(json['query']),
+      source: ModelParsers.asString(json['source']),
+      sourceDatabase: ModelParsers.asString(json['source_database']),
+      status: ModelParsers.asString(json['status']),
+      syncedDate: ModelParsers.asInt(json['synced_date']),
     );
   }
 }

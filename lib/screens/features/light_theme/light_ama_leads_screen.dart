@@ -4,13 +4,12 @@ import 'package:ama_legal_solutions/models/ama_lead_model.dart';
 import 'package:ama_legal_solutions/models/bill_cut_leads_model.dart';
 import 'package:ama_legal_solutions/provider/ama/ama_leads_provider.dart';
 import 'package:ama_legal_solutions/provider/billcut/billcut_leads_provider.dart';
+import 'package:ama_legal_solutions/routes/app_navigation.dart';
+import 'package:ama_legal_solutions/utils/contact_launcher.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart' show GoogleFonts;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 String _formatSyncedAt(DateTime? date) {
   if (date == null) return "Not synced yet";
@@ -23,32 +22,27 @@ class LightLeadCard extends StatelessWidget {
 
   const LightLeadCard({super.key, required this.lead});
 
-  Future<void> _openDialer(String phone) async {
-    final Uri uri = Uri.parse("tel:$phone");
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
     final isSmall = w < 360;
+    final phone = lead.mobile.toString().trim();
+    final hasPhone = phone.isNotEmpty && phone != '0' && phone != 'null';
 
     return GestureDetector(
-      onTap: () => _openDialer(lead.mobile.toString()),
+      onTap: hasPhone ? () => FirmContact.call(context, phone: phone) : null,
       child: Container(
         margin: EdgeInsets.symmetric(horizontal: w * 0.04, vertical: 8),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.black12),
-          boxShadow: [
+          border: Border.all(color: const Color(0xFFE9DFCC)),
+          boxShadow: const [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+              color: Color.fromRGBO(45, 35, 25, 0.06),
+              blurRadius: 12,
+              offset: Offset(0, 3),
             ),
           ],
         ),
@@ -65,8 +59,8 @@ class LightLeadCard extends StatelessWidget {
                     lead.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.black,
+                    style: GoogleFonts.outfit(
+                      color: const Color(0xFF2D2319),
                       fontSize: isSmall ? 14 : 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -82,14 +76,14 @@ class LightLeadCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.04),
+                    color: const Color(0xFFF3EBDD),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     _formatSyncedAt(lead.syncedAt),
                     textAlign: TextAlign.right,
-                    style: TextStyle(
-                      color: Colors.grey.shade700,
+                    style: GoogleFonts.outfit(
+                      color: const Color(0xFF766A5C),
                       fontSize: isSmall ? 10 : 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -102,8 +96,8 @@ class LightLeadCard extends StatelessWidget {
 
             Text(
               "Source: ${lead.sourceDatabase}",
-              style: TextStyle(
-                color: Colors.grey.shade700,
+              style: GoogleFonts.outfit(
+                color: const Color(0xFF5F5347),
                 fontSize: isSmall ? 12 : 13,
               ),
             ),
@@ -112,13 +106,14 @@ class LightLeadCard extends StatelessWidget {
 
             Row(
               children: [
-                const Icon(Icons.call, color: Colors.green, size: 16),
+                const Icon(Icons.call, color: Color(0xFF1F7A4D), size: 16),
                 const SizedBox(width: 6),
                 Text(
-                  lead.mobile.toString(),
-                  style: TextStyle(
-                    color: Colors.green.shade700,
+                  hasPhone ? phone : '—',
+                  style: GoogleFonts.outfit(
+                    color: const Color(0xFF1F7A4D),
                     fontSize: isSmall ? 13 : 14,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -132,35 +127,29 @@ class LightLeadCard extends StatelessWidget {
 
 class LightBillcutLeadCard extends StatelessWidget {
   final BillcutLead lead;
-  const LightBillcutLeadCard({Key? key, required this.lead}) : super(key: key);
-
-  Future<void> _openDialer(String? phone) async {
-    if (phone == null || phone.isEmpty) return;
-    final Uri uri = Uri.parse("tel:$phone");
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
+  const LightBillcutLeadCard({super.key, required this.lead});
 
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
     final isSmall = w < 360;
+    final phone = (lead.mobile ?? '').trim();
+    final hasPhone = phone.isNotEmpty && phone != 'null';
 
     return GestureDetector(
-      onTap: () => _openDialer(lead.mobile),
+      onTap: hasPhone ? () => FirmContact.call(context, phone: phone) : null,
       child: Container(
         margin: EdgeInsets.symmetric(horizontal: w * 0.04, vertical: 8),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.black12),
-          boxShadow: [
+          border: Border.all(color: const Color(0xFFE9DFCC)),
+          boxShadow: const [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+              color: Color.fromRGBO(45, 35, 25, 0.06),
+              blurRadius: 12,
+              offset: Offset(0, 3),
             ),
           ],
         ),
@@ -176,8 +165,8 @@ class LightBillcutLeadCard extends StatelessWidget {
                     lead.name ?? 'Unknown',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.black,
+                    style: GoogleFonts.outfit(
+                      color: const Color(0xFF2D2319),
                       fontSize: isSmall ? 14 : 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -190,14 +179,14 @@ class LightBillcutLeadCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.04),
+                    color: const Color(0xFFF3EBDD),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     _formatSyncedAt(lead.syncedDate),
                     textAlign: TextAlign.right,
-                    style: TextStyle(
-                      color: Colors.grey.shade700,
+                    style: GoogleFonts.outfit(
+                      color: const Color(0xFF766A5C),
                       fontSize: isSmall ? 10 : 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -209,13 +198,14 @@ class LightBillcutLeadCard extends StatelessWidget {
 
             Row(
               children: [
-                const Icon(Icons.call, color: Colors.green, size: 16),
+                const Icon(Icons.call, color: Color(0xFF1F7A4D), size: 16),
                 const SizedBox(width: 6),
                 Text(
                   lead.mobile ?? '—',
-                  style: TextStyle(
-                    color: Colors.green.shade700,
+                  style: GoogleFonts.outfit(
+                    color: const Color(0xFF1F7A4D),
                     fontSize: isSmall ? 13 : 14,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -244,16 +234,16 @@ class LightLeadsTabBar extends StatelessWidget {
 
     return Container(
       margin: EdgeInsets.symmetric(horizontal: w * 0.04, vertical: 8),
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.black.withOpacity(0.08)),
-        boxShadow: [
+        border: Border.all(color: const Color(0xFFE9DFCC)),
+        boxShadow: const [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Color.fromRGBO(45, 35, 25, 0.05),
             blurRadius: 10,
-            offset: const Offset(0, 4),
+            offset: Offset(0, 3),
           ),
         ],
       ),
@@ -276,16 +266,18 @@ class LightLeadsTabBar extends StatelessWidget {
           duration: const Duration(milliseconds: 250),
           padding: EdgeInsets.symmetric(vertical: isSmall ? 10 : 12),
           decoration: BoxDecoration(
-            color: isActive ? Colors.black : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            color: isActive ? const Color(0xFF2D2319) : Colors.transparent,
+            borderRadius: BorderRadius.circular(11),
           ),
           child: Center(
             child: Text(
               title,
-              style: TextStyle(
-                color: isActive ? Colors.white : Colors.grey.shade600,
+              style: GoogleFonts.outfit(
+                color: isActive
+                    ? const Color(0xFFFFFBF1)
+                    : const Color(0xFF766A5C),
                 fontSize: isSmall ? 12 : 14,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),
@@ -318,15 +310,16 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
     });
 
     _scrollController.addListener(() {
+      if (!mounted || !_scrollController.hasClients) return;
       final pixels = _scrollController.position.pixels;
       final max = _scrollController.position.maxScrollExtent;
       if (pixels >= max - 200) {
         if (_currentTab == 0) {
           final p = context.read<AmaLeadsProvider>();
-          if (p.hasMore && !p.isFetchingMore) p.fetchMore();
+          if (p.hasMore && !p.isLoading && !p.isFetchingMore) p.fetchMore();
         } else {
           final p = context.read<BillCutLeadsProvider>();
-          if (p.hasMore && !p.isFetchingMore) p.fetchMore();
+          if (p.hasMore && !p.isLoading && !p.isFetchingMore) p.fetchMore();
         }
       }
     });
@@ -335,9 +328,17 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
   Future<void> _onRefresh() async {
     _searchController.clear();
     if (_currentTab == 0) {
-      await context.read<AmaLeadsProvider>().fetchLeads(name: widget.name);
+      await context.read<AmaLeadsProvider>().fetchLeads(
+        name: widget.name,
+        reset: true,
+        search: '',
+      );
     } else {
-      await context.read<BillCutLeadsProvider>().fetchLeads(name: widget.name);
+      await context.read<BillCutLeadsProvider>().fetchLeads(
+        name: widget.name,
+        reset: true,
+        search: '',
+      );
     }
   }
 
@@ -354,23 +355,30 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
       child: TextField(
         controller: _searchController,
         onChanged: onChanged,
-        style: TextStyle(color: Colors.black87, fontSize: isSmall ? 13 : 15),
-        cursorColor: Colors.black54,
+        style: GoogleFonts.outfit(
+          color: const Color(0xFF2D2319),
+          fontSize: isSmall ? 13 : 15,
+        ),
+        cursorColor: const Color(0xFFE2BC42),
         decoration: InputDecoration(
           hintText: "Search by name or phone",
-          hintStyle: TextStyle(color: Colors.grey.shade600),
-          prefixIcon: Icon(Icons.search, color: Colors.grey.shade600, size: 20),
+          hintStyle: GoogleFonts.outfit(color: const Color(0xFF766A5C)),
+          prefixIcon: const Icon(
+            Icons.search,
+            color: Color(0xFF766A5C),
+            size: 20,
+          ),
           suffixIcon: search.isNotEmpty
               ? IconButton(
-                  icon: Icon(
+                  icon: const Icon(
                     Icons.close,
-                    color: Colors.grey.shade600,
+                    color: Color(0xFF766A5C),
                     size: 18,
                   ),
                   onPressed: () {
                     _searchController.clear();
                     onClear();
-                    FocusScope.of(context).unfocus();
+                    FocusManager.instance.primaryFocus?.unfocus();
                   },
                 )
               : null,
@@ -379,7 +387,15 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
           contentPadding: EdgeInsets.symmetric(vertical: isSmall ? 10 : 14),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
+            borderSide: const BorderSide(color: Color(0xFFE9DFCC)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFE9DFCC)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFE2BC42), width: 1.4),
           ),
         ),
       ),
@@ -390,28 +406,25 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
     final topPadding = MediaQuery.of(context).padding.top;
-    final appBarHeight = w * 0.22;
-
-    print("created ama leads screen .. ");
+    final appBarHeight = w * 0.16;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
 
-      backgroundColor: Color(0xFFF8BD00),
+      backgroundColor: const Color(0xFFFBF7EE),
 
       appBar: PreferredSize(
         preferredSize: Size.fromHeight(topPadding + appBarHeight),
         child: Container(
           padding: EdgeInsets.only(
             top: topPadding,
-            left: w * 0.04,
+            left: w * 0.02,
             right: w * 0.04,
           ),
-          decoration: BoxDecoration(
-            color: const Color.fromARGB(255, 244, 206, 83),
-            borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(w * 0.07),
-              bottomRight: Radius.circular(w * 0.07),
+          decoration: const BoxDecoration(
+            color: Color(0xFFFBF7EE),
+            border: Border(
+              bottom: BorderSide(color: Color(0xFFEAE0CD), width: 1),
             ),
           ),
           child: SizedBox(
@@ -426,9 +439,9 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
                     width: w * 0.06,
                     height: w * 0.06,
                     fit: BoxFit.contain,
-                    color: Colors.black,
+                    color: const Color(0xFF2D2319),
                   ),
-                  onPressed: () => context.pop(),
+                  onPressed: () => AppNavigation.goBack(context),
                   splashRadius: 24,
                 ),
 
@@ -439,9 +452,9 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
                     "Leads",
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.outfit(
-                      color: Colors.black,
-                      fontSize: w * 0.065,
-                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF2D2319),
+                      fontSize: w * 0.056,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -517,19 +530,35 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
                     Expanded(
                       child: RefreshIndicator(
                         onRefresh: _onRefresh,
-                        color: Colors.white,
-                        backgroundColor: const Color(0xFF1F1F1F),
+                        color: const Color(0xFFE2BC42),
+                        backgroundColor: Colors.white,
                         child: isAma
                             ? (amaProvider.isLoading
                                   ? const Center(
-                                      child: CircularProgressIndicator(),
+                                      child: CircularProgressIndicator(
+                                        color: Color(0xFFE2BC42),
+                                      ),
                                     )
                                   : amaProvider.leads.isEmpty
-                                  ? const Center(
-                                      child: Text(
-                                        "No AMA leads found",
-                                        style: TextStyle(color: Colors.black),
+                                  ? ListView(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 24,
+                                        vertical: 72,
                                       ),
+                                      children: [
+                                        Center(
+                                          child: Text(
+                                            amaProvider.errorMessage ??
+                                                "No AMA leads found",
+                                            textAlign: TextAlign.center,
+                                            style: GoogleFonts.outfit(
+                                              color: const Color(0xFF766A5C),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     )
                                   : ListView.builder(
                                       controller: _scrollController,
@@ -552,8 +581,9 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
                                               vertical: 20,
                                             ),
                                             child: Center(
-                                              child:
-                                                  CircularProgressIndicator(),
+                                              child: CircularProgressIndicator(
+                                                color: Color(0xFFE2BC42),
+                                              ),
                                             ),
                                           );
                                         }
@@ -563,14 +593,30 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
                                     ))
                             : (billCutProvider.isLoading
                                   ? const Center(
-                                      child: CircularProgressIndicator(),
+                                      child: CircularProgressIndicator(
+                                        color: Color(0xFFE2BC42),
+                                      ),
                                     )
                                   : billCutProvider.leads.isEmpty
-                                  ? const Center(
-                                      child: Text(
-                                        "No BillCut leads found",
-                                        style: TextStyle(color: Colors.black),
+                                  ? ListView(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 24,
+                                        vertical: 72,
                                       ),
+                                      children: [
+                                        Center(
+                                          child: Text(
+                                            billCutProvider.errorMessage ??
+                                                "No BillCut leads found",
+                                            textAlign: TextAlign.center,
+                                            style: GoogleFonts.outfit(
+                                              color: const Color(0xFF766A5C),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     )
                                   : ListView.builder(
                                       controller: _scrollController,
@@ -596,8 +642,9 @@ class _LightAmaLeadsScreenState extends State<LightAmaLeadsScreen> {
                                               vertical: 20,
                                             ),
                                             child: Center(
-                                              child:
-                                                  CircularProgressIndicator(),
+                                              child: CircularProgressIndicator(
+                                                color: Color(0xFFE2BC42),
+                                              ),
                                             ),
                                           );
                                         }

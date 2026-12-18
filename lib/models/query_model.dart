@@ -131,14 +131,20 @@ class QueryModel {
         m['resolved_at'] ?? m['resolvedAt'],
       );
 
-      final ResolvedBy? resolvedByVal = m['resolved_by'] != null
-          ? ResolvedBy.fromJson(Map<String, dynamic>.from(m['resolved_by']))
+      final resolvedByMap = m['resolved_by'] is Map
+          ? Map<String, dynamic>.from(m['resolved_by'] as Map)
+          : null;
+      final ResolvedBy? resolvedByVal = resolvedByMap != null
+          ? ResolvedBy.fromJson(resolvedByMap)
           : null;
 
       final String? remarksVal = m.containsKey('remarks')
           ? _toNullableString(m['remarks'])
           : null;
-      final String? primaryAllocAdv = m['alloc_adv'] ?? "";
+      final String primaryAllocAdv = _toNullableString(m['alloc_adv']) ?? '';
+      final String postedByVal = _toNonNullString(
+        m['posted_by'] ?? m['postedBy'],
+      );
       return QueryModel(
         id: idVal,
         query: queryText,
@@ -151,15 +157,10 @@ class QueryModel {
         resolvedAt: resolvedAtVal,
         resolvedBy: resolvedByVal,
         remarks: remarksVal,
-        postedBy: json["posted_by"],
+        postedBy: postedByVal,
         primaryAllocAdv: primaryAllocAdv,
       );
-    } catch (e, st) {
-      // If a parsing bug still happens, log the raw payload to help debugging
-      // (You can remove these prints in production)
-      print("QueryModel.fromJson PARSE ERROR: $e");
-      print("Raw JSON: $json");
-      print(st);
+    } catch (_) {
       rethrow;
     }
   }
@@ -170,6 +171,7 @@ class QueryModel {
       'query': query,
       'submitted_at': submittedAt,
       'status': status,
+      'posted_by': postedBy,
       if (role != null) 'role': role,
       if (phone != null) 'phone': phone,
       if (parentDocId != null) 'parentDocId': parentDocId,

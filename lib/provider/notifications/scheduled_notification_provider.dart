@@ -1,13 +1,17 @@
-import 'dart:convert';
 import 'package:ama_legal_solutions/api/api_service.dart';
 import 'package:ama_legal_solutions/api/endpoints.dart';
-import 'package:flutter/material.dart';
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+import 'package:flutter/foundation.dart';
 
 enum ApiStatus { idle, loading, success, error }
 
 class ScheduledNotificationProvider extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
+  final ApiService _apiService;
 
+  ScheduledNotificationProvider({ApiService? apiService})
+    : _apiService = apiService ?? ApiService();
+
+  bool _disposed = false;
   ApiStatus _status = ApiStatus.idle;
   String? _errorMessage;
   String? _createdNotificationId;
@@ -16,12 +20,18 @@ class ScheduledNotificationProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   String? get createdNotificationId => _createdNotificationId;
 
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
   /// Reset state (important for reuse)
   void reset() {
     _status = ApiStatus.idle;
     _errorMessage = null;
     _createdNotificationId = null;
-    notifyListeners();
+    _safeNotify();
   }
 
   /// CREATE scheduled notification
@@ -31,22 +41,22 @@ class ScheduledNotificationProvider extends ChangeNotifier {
     required String title,
     required String body,
     required String scheduledAtUtc,
-
     bool sendWeekly = false,
   }) async {
+    if (_status == ApiStatus.loading) return false;
     _status = ApiStatus.loading;
     _errorMessage = null;
     _createdNotificationId = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final payload = {
-        "user_id": userId,
-        "topic": topics,
-        "n_title": title,
-        "n_body": body,
-        "send_weekly": sendWeekly,
-        "scheduled_at_utc": scheduledAtUtc,
+        'user_id': userId,
+        'topic': topics,
+        'n_title': title,
+        'n_body': body,
+        'send_weekly': sendWeekly,
+        'scheduled_at_utc': scheduledAtUtc,
       };
 
       final response = await _apiService.post(
@@ -54,25 +64,36 @@ class ScheduledNotificationProvider extends ChangeNotifier {
         payload,
       );
 
-
-      final decoded = jsonDecode(response.body);
-      print("response ${decoded}");
-      if (response.statusCode == 201 && decoded["success"] == true) {
+      final decoded = ApiService.tryDecodeJsonMap(response.body);
+      if (ApiService.isSuccessStatus(response.statusCode) &&
+          decoded?['success'] == true) {
         _status = ApiStatus.success;
-        _createdNotificationId = decoded["id"];
-        notifyListeners();
+        _createdNotificationId = ModelParsers.asNullableString(decoded?['id']);
+        _safeNotify();
         return true;
       } else {
         _status = ApiStatus.error;
-        _errorMessage = decoded["message"] ?? "Failed to schedule notification";
-        notifyListeners();
+        _errorMessage = ApiService.extractErrorMessage(
+          response,
+          fallback: 'Failed to schedule notification',
+        );
+        _safeNotify();
         return false;
       }
     } catch (e) {
       _status = ApiStatus.error;
-      _errorMessage = e.toString();
-      notifyListeners();
+      _errorMessage = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to schedule notification.',
+      );
+      _safeNotify();
       return false;
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

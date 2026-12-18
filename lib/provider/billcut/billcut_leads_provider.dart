@@ -1,17 +1,21 @@
-// ama_leads_provider.dart
-import 'dart:async' show Timer, StreamSubscription;
-import 'dart:convert';
+// billcut_leads_provider.dart
+import 'dart:async' show Timer;
+
 import 'package:ama_legal_solutions/api/api_service.dart';
 import 'package:ama_legal_solutions/api/endpoints.dart';
 import 'package:ama_legal_solutions/firebase/ama_crm_firebase.dart';
-
 import 'package:ama_legal_solutions/models/bill_cut_leads_model.dart';
-import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore;
-import 'package:flutter/material.dart';
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+import 'package:flutter/foundation.dart';
 
 class BillCutLeadsProvider extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
-  FirebaseFirestore? _firestore;
+  final ApiService _apiService;
+
+  BillCutLeadsProvider({ApiService? apiService})
+    : _apiService = apiService ?? ApiService();
+
+  bool _disposed = false;
+  int _requestToken = 0;
 
   List<BillcutLead> _leads = [];
   bool _isLoading = false;
@@ -20,10 +24,9 @@ class BillCutLeadsProvider extends ChangeNotifier {
   String? _nextCursorId;
   String _currentName = '';
   String _search = '';
+  String? _errorMessage;
   Timer? _debounce;
-  StreamSubscription? _realtimeSub;
 
-  // track if first successful load happened
   bool _hasLoadedOnce = false;
   bool get hasLoadedOnce => _hasLoadedOnce;
 
@@ -32,12 +35,19 @@ class BillCutLeadsProvider extends ChangeNotifier {
   bool get isFetchingMore => _isFetchingMore;
   bool get hasMore => _hasMore;
   String get search => _search;
+  String? get errorMessage => _errorMessage;
 
-  /// Debounced search (resets to first page)
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
   void setSearch(String value, {bool isAdmin = false}) {
     _search = value;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 450), () {
+      if (_disposed) return;
       if (isAdmin) {
         fetchAdminLeads(reset: true, search: _search);
       } else {
@@ -47,20 +57,26 @@ class BillCutLeadsProvider extends ChangeNotifier {
   }
 
   Future<void> ensureCrmFirebaseReady() async {
-    _firestore ??= await AmaCrmFirebase.getFirestore();
+    try {
+      await AmaCrmFirebase.getFirestore();
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('AmaCrmFirebase init warning: $e');
+      }
+    }
   }
 
-  /// General fetch for assigned user (reset=true clears list)
   Future<void> fetchLeads({
     required String name,
     int limit = 20,
     String? search,
     bool reset = true,
   }) async {
-    // prevent concurrent overlapping fetches for same mode
-    if (_isLoading && reset == false) return;
+    if (_isLoading && !reset) return;
 
+    final int token = ++_requestToken;
     _isLoading = true;
+    _errorMessage = null;
     _currentName = name;
     if (search != null) _search = search;
 
@@ -69,8 +85,7 @@ class BillCutLeadsProvider extends ChangeNotifier {
       _nextCursorId = null;
       _leads.clear();
     }
-
-    notifyListeners();
+    _safeNotify();
 
     try {
       final url = Endpoints.fetchBillCutLeads(
@@ -81,35 +96,52 @@ class BillCutLeadsProvider extends ChangeNotifier {
       );
 
       final res = await _apiService.get(url);
-      final decoded = jsonDecode(res.body);
-      print(res.statusCode);
-      print("Fetch BillCut Leads Response: $decoded");
-      final List list = decoded['data'] ?? [];
-      final fetched = list.map((e) => BillcutLead.fromFirestore(e)).toList();
+      if (token != _requestToken) return;
 
-      if (reset) {
-        _leads = fetched;
+      final decoded = ApiService.tryDecodeJsonMap(res.body);
+      if (ApiService.isSuccessStatus(res.statusCode) && decoded != null) {
+        final fetched = ModelParsers.asMapList(
+          decoded['data'],
+        ).map(BillcutLead.fromFirestore).toList();
+
+        if (reset) {
+          _leads = fetched;
+        } else {
+          final existingIds = _leads.map((e) => e.id).toSet();
+          _leads.addAll(fetched.where((e) => !existingIds.contains(e.id)));
+        }
+
+        _nextCursorId = ModelParsers.asNullableString(decoded['nextCursorId']);
+        _hasMore = ModelParsers.asBool(decoded['hasMore']);
       } else {
-        _leads.addAll(fetched);
+        _errorMessage = ApiService.extractErrorMessage(
+          res,
+          fallback: 'Failed to load BillCut leads.',
+        );
+        _hasMore = false;
       }
-
-      _nextCursorId = decoded['nextCursorId'];
-      _hasMore = decoded['hasMore'] ?? false;
     } catch (e) {
-      debugPrint("Fetch BillCut Leads Error: $e");
+      if (token != _requestToken) return;
+      _errorMessage = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to load BillCut leads.',
+      );
+      _hasMore = false;
     } finally {
-      _isLoading = false;
-      _hasLoadedOnce = true;
-      notifyListeners();
+      if (token == _requestToken) {
+        _isLoading = false;
+        _hasLoadedOnce = true;
+        _safeNotify();
+      }
     }
   }
 
-  /// Pagination for non-admin flow
   Future<void> fetchMore({int limit = 20}) async {
-    if (_isFetchingMore || !_hasMore) return;
+    if (_isLoading || _isFetchingMore || !_hasMore) return;
 
+    final int token = _requestToken;
     _isFetchingMore = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final url = Endpoints.fetchBillCutLeads(
@@ -120,32 +152,49 @@ class BillCutLeadsProvider extends ChangeNotifier {
       );
 
       final res = await _apiService.get(url);
-      final decoded = jsonDecode(res.body);
+      if (token != _requestToken) return;
 
-      final List list = decoded['data'] ?? [];
-      _leads.addAll(list.map((e) => BillcutLead.fromFirestore(e)).toList());
+      final decoded = ApiService.tryDecodeJsonMap(res.body);
+      if (ApiService.isSuccessStatus(res.statusCode) && decoded != null) {
+        final fetched = ModelParsers.asMapList(
+          decoded['data'],
+        ).map(BillcutLead.fromFirestore).toList();
+        final existingIds = _leads.map((e) => e.id).toSet();
+        _leads.addAll(fetched.where((e) => !existingIds.contains(e.id)));
 
-      _nextCursorId = decoded['nextCursorId'];
-      _hasMore = decoded['hasMore'] ?? false;
+        _nextCursorId = ModelParsers.asNullableString(decoded['nextCursorId']);
+        _hasMore = ModelParsers.asBool(decoded['hasMore']);
+      } else {
+        _errorMessage = ApiService.extractErrorMessage(
+          res,
+          fallback: 'Failed to load more leads.',
+        );
+        _hasMore = false;
+      }
     } catch (e) {
-      debugPrint("Fetch More BillCut Leads Error: $e");
+      if (token != _requestToken) return;
+      _errorMessage = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to load more leads.',
+      );
     } finally {
-      _isFetchingMore = false;
-      notifyListeners();
+      if (token == _requestToken) {
+        _isFetchingMore = false;
+        _safeNotify();
+      }
     }
   }
 
-  /// ----------------- ADMIN METHODS (REVERTED & WORKABLE) -----------------
-
-  /// Fetch leads as admin (fetches ALL leads). Works like earlier code.
   Future<void> fetchAdminLeads({
     int limit = 20,
     String? search,
     bool reset = true,
   }) async {
-    if (_isLoading && reset == false) return;
+    if (_isLoading && !reset) return;
 
+    final int token = ++_requestToken;
     _isLoading = true;
+    _errorMessage = null;
     if (search != null) _search = search;
 
     if (reset) {
@@ -153,8 +202,7 @@ class BillCutLeadsProvider extends ChangeNotifier {
       _nextCursorId = null;
       _leads.clear();
     }
-
-    notifyListeners();
+    _safeNotify();
 
     try {
       final url = Endpoints.fetchBillCutLeadsAdmin(
@@ -163,35 +211,52 @@ class BillCutLeadsProvider extends ChangeNotifier {
         search: _search,
       );
       final res = await _apiService.get(url);
-      final decoded = jsonDecode(res.body);
-      // print(res.statusCode);
-      // print("Fetch Admin BillCut Leads Response: $decoded");
-      final List list = decoded['data'] ?? [];
-      final fetched = list.map((e) => BillcutLead.fromFirestore(e)).toList();
+      if (token != _requestToken) return;
 
-      if (reset) {
-        _leads = fetched;
+      final decoded = ApiService.tryDecodeJsonMap(res.body);
+      if (ApiService.isSuccessStatus(res.statusCode) && decoded != null) {
+        final fetched = ModelParsers.asMapList(
+          decoded['data'],
+        ).map(BillcutLead.fromFirestore).toList();
+
+        if (reset) {
+          _leads = fetched;
+        } else {
+          final existingIds = _leads.map((e) => e.id).toSet();
+          _leads.addAll(fetched.where((e) => !existingIds.contains(e.id)));
+        }
+
+        _nextCursorId = ModelParsers.asNullableString(decoded['nextCursorId']);
+        _hasMore = ModelParsers.asBool(decoded['hasMore']);
       } else {
-        _leads.addAll(fetched);
+        _errorMessage = ApiService.extractErrorMessage(
+          res,
+          fallback: 'Failed to load admin BillCut leads.',
+        );
+        _hasMore = false;
       }
-
-      _nextCursorId = decoded['nextCursorId'];
-      _hasMore = decoded['hasMore'] ?? false;
     } catch (e) {
-      debugPrint("Fetch Admin BillCut Leads Error: $e");
+      if (token != _requestToken) return;
+      _errorMessage = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to load admin BillCut leads.',
+      );
+      _hasMore = false;
     } finally {
-      _isLoading = false;
-      _hasLoadedOnce = true;
-      notifyListeners();
+      if (token == _requestToken) {
+        _isLoading = false;
+        _hasLoadedOnce = true;
+        _safeNotify();
+      }
     }
   }
 
-  /// Pagination for admin mode
   Future<void> fetchMoreAdmin({int limit = 20}) async {
-    if (_isFetchingMore || !_hasMore) return;
+    if (_isLoading || _isFetchingMore || !_hasMore) return;
 
+    final int token = _requestToken;
     _isFetchingMore = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final url = Endpoints.fetchBillCutLeadsAdmin(
@@ -200,37 +265,57 @@ class BillCutLeadsProvider extends ChangeNotifier {
         search: _search,
       );
       final res = await _apiService.get(url);
-      final decoded = jsonDecode(res.body);
+      if (token != _requestToken) return;
 
-      final List list = decoded['data'] ?? [];
-      _leads.addAll(list.map((e) => BillcutLead.fromFirestore(e)).toList());
+      final decoded = ApiService.tryDecodeJsonMap(res.body);
+      if (ApiService.isSuccessStatus(res.statusCode) && decoded != null) {
+        final fetched = ModelParsers.asMapList(
+          decoded['data'],
+        ).map(BillcutLead.fromFirestore).toList();
+        final existingIds = _leads.map((e) => e.id).toSet();
+        _leads.addAll(fetched.where((e) => !existingIds.contains(e.id)));
 
-      _nextCursorId = decoded['nextCursorId'];
-      _hasMore = decoded['hasMore'] ?? false;
+        _nextCursorId = ModelParsers.asNullableString(decoded['nextCursorId']);
+        _hasMore = ModelParsers.asBool(decoded['hasMore']);
+      } else {
+        _errorMessage = ApiService.extractErrorMessage(
+          res,
+          fallback: 'Failed to load more leads.',
+        );
+        _hasMore = false;
+      }
     } catch (e) {
-      debugPrint("Fetch More Admin BillCut Leads Error: $e");
+      if (token != _requestToken) return;
+      _errorMessage = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to load more leads.',
+      );
     } finally {
-      _isFetchingMore = false;
-      notifyListeners();
+      if (token == _requestToken) {
+        _isFetchingMore = false;
+        _safeNotify();
+      }
     }
   }
 
-  /// Reset provider fully
   void reset() {
+    _requestToken++;
+    _debounce?.cancel();
     _leads.clear();
     _nextCursorId = null;
     _hasMore = true;
     _isLoading = false;
     _isFetchingMore = false;
     _hasLoadedOnce = false;
+    _errorMessage = null;
     _search = '';
-    notifyListeners();
+    _safeNotify();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _debounce?.cancel();
-    _realtimeSub?.cancel();
     super.dispose();
   }
 }

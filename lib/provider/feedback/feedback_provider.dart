@@ -1,48 +1,59 @@
-import 'dart:convert' show jsonDecode;
-
 import 'package:ama_legal_solutions/api/api_service.dart';
 import 'package:ama_legal_solutions/api/endpoints.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 class FeedbackProvider extends ChangeNotifier {
-  final ApiService _apiServices = ApiService();
+  final ApiService _apiServices;
 
+  FeedbackProvider({ApiService? apiService})
+    : _apiServices = apiService ?? ApiService();
+
+  bool _disposed = false;
   bool isLoading = false;
   double rating = 0.0;
-  String comment = "";
+  String comment = '';
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
   void setRating(double value) {
     rating = value;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setComment(String value) {
     comment = value;
-    notifyListeners();
+    _safeNotify();
   }
 
   Future<bool> submitFeedback(String userId) async {
+    if (isLoading) return false;
     isLoading = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
-      final response = await _apiServices.post(
-        Endpoints.submitFeedback, // replace with your endpoint
-        {"user_id": userId, "rate": rating, "feedback": comment},
-      );
-      final data = jsonDecode(response.body);
-      isLoading = false;
-      notifyListeners();
-
-      if (data['success'] == true) {
-        return true;
-      } else {
-        return false;
-      }
-    } catch (e) {
-      isLoading = false;
-      notifyListeners();
+      final response = await _apiServices.post(Endpoints.submitFeedback, {
+        'user_id': userId,
+        'rate': rating,
+        'feedback': comment.trim(),
+      });
+      final data = ApiService.tryDecodeJsonMap(response.body);
+      return ApiService.isSuccessStatus(response.statusCode) &&
+          data?['success'] == true;
+    } catch (_) {
       return false;
+    } finally {
+      isLoading = false;
+      _safeNotify();
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

@@ -1,3 +1,4 @@
+import 'package:ama_legal_solutions/screens/roles/user/home_sections/home_style.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -7,10 +8,11 @@ class StatsShimmerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final p = HomePalette(Theme.of(context).brightness == Brightness.dark);
 
     return Shimmer.fromColors(
-      baseColor: const Color(0xFF3A2B1F),
-      highlightColor: const Color(0xFF5A4632),
+      baseColor: p.shimmerBase,
+      highlightColor: p.shimmerHighlight,
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.symmetric(
@@ -19,8 +21,8 @@ class StatsShimmerCard extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: const Color(0xFFFFDD00)),
-          color: const Color.fromRGBO(210, 159, 42, 0.06),
+          border: Border.all(color: p.border),
+          color: p.surface,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,

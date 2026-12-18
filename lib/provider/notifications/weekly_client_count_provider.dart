@@ -1,13 +1,15 @@
-import 'dart:convert';
-
 import 'package:ama_legal_solutions/api/api_service.dart';
 import 'package:ama_legal_solutions/api/endpoints.dart';
 import 'package:ama_legal_solutions/models/weekly_client_count_model.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 class WeeklyClientCountProvider extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
+  final ApiService _apiService;
 
+  WeeklyClientCountProvider({ApiService? apiService})
+    : _apiService = apiService ?? ApiService();
+
+  bool _disposed = false;
   bool _loading = false;
   bool get loading => _loading;
 
@@ -17,32 +19,54 @@ class WeeklyClientCountProvider extends ChangeNotifier {
   String? _error;
   String? get error => _error;
 
-  // Fetch weekly client count
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
   Future<void> fetchWeeklyClientCount() async {
+    if (_loading) return;
     _loading = true;
     _error = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final response = await _apiService.post(
-        Endpoints.getWeeklyClientsCount, // replace with your endpoint
-        {}, // empty request body
+        Endpoints.getWeeklyClientsCount,
+        {},
       );
 
-      if (response.statusCode == 200) {
-        _weeklyClientCount = WeeklyClientCountModel.fromJson(
-          response.body.isNotEmpty
-              ? Map<String, dynamic>.from(jsonDecode(response.body))
-              : {},
-        );
+      if (ApiService.isSuccessStatus(response.statusCode)) {
+        final decoded = ApiService.tryDecodeJsonMap(response.body) ?? const {};
+        _weeklyClientCount = WeeklyClientCountModel.fromJson(decoded);
       } else {
-        _error = "Error ${response.statusCode}: ${response.body}";
+        _error = ApiService.extractErrorMessage(
+          response,
+          fallback: 'Failed to load weekly client counts.',
+        );
       }
     } catch (e) {
-      _error = e.toString();
+      _error = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to load weekly client counts.',
+      );
     } finally {
       _loading = false;
-      notifyListeners();
+      _safeNotify();
     }
+  }
+
+  void clear() {
+    _weeklyClientCount = null;
+    _error = null;
+    _loading = false;
+    _safeNotify();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

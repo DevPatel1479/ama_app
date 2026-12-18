@@ -1,3 +1,5 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class RemarkItem {
   final int index;
   final String remarks;
@@ -11,9 +13,9 @@ class RemarkItem {
 
   factory RemarkItem.fromJson(Map<String, dynamic> json) {
     return RemarkItem(
-      index: int.tryParse(json['index'].toString()) ?? 0,
-      remarks: json['remarks'] ?? "",
-      createdAt: json['createdAt'] ?? 0,
+      index: ModelParsers.asInt(json['index']),
+      remarks: ModelParsers.asString(json['remarks']),
+      createdAt: ModelParsers.asEpochMillis(json['createdAt']),
     );
   }
 }
@@ -31,11 +33,11 @@ class RemarkResponse {
 
   factory RemarkResponse.fromJson(Map<String, dynamic> json) {
     return RemarkResponse(
-      success: json['success'] ?? false,
-      message: json['message'] ?? "",
-      data: (json['data'] as List<dynamic>? ?? [])
-          .map((e) => RemarkItem.fromJson(e))
-          .toList(),
+      success: ModelParsers.asBool(json['success']),
+      message: ModelParsers.asString(json['message']),
+      data: ModelParsers.asMapList(
+        json['data'],
+      ).map(RemarkItem.fromJson).toList(),
     );
   }
 }

@@ -1,3 +1,6 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class LegacyModel {
   final String title;
   final String subtitle;
@@ -11,12 +14,20 @@ class LegacyModel {
     required this.imgUrl,
   });
 
-  factory LegacyModel.fromDoc(doc) {
+  factory LegacyModel.fromDoc(dynamic doc) {
+    final Map<String, dynamic> data;
+    if (doc is DocumentSnapshot) {
+      data = ModelParsers.asMap(doc.data()) ?? const {};
+    } else if (doc is Map) {
+      data = ModelParsers.asMap(doc) ?? const {};
+    } else {
+      data = const {};
+    }
     return LegacyModel(
-      title: doc['title'],
-      subtitle: doc['subtitle'],
-      description: doc['description'],
-      imgUrl: doc['img_url'],
+      title: ModelParsers.asString(data['title']),
+      subtitle: ModelParsers.asString(data['subtitle']),
+      description: ModelParsers.asString(data['description']),
+      imgUrl: ModelParsers.asString(data['img_url']),
     );
   }
 }

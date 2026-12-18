@@ -1,10 +1,11 @@
 import 'dart:io';
-import 'dart:ui';
+import 'package:ama_legal_solutions/provider/theme/theme_provider.dart';
 import 'package:ama_legal_solutions/provider/user_role/real_time_role_provider.dart';
-import 'package:ama_legal_solutions/provider/user_role/user_role_provider.dart';
-import 'package:flutter/material.dart';
+import 'package:ama_legal_solutions/routes/app_navigation.dart';
 import 'package:ama_legal_solutions/routes/app_paths_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 class CustomBottomNav extends StatefulWidget {
@@ -15,215 +16,213 @@ class CustomBottomNav extends StatefulWidget {
   State<CustomBottomNav> createState() => _CustomBottomNavState();
 }
 
+class _NavItem {
+  final String label;
+  final String activeIcon;
+  final String inactiveIcon;
+
+  const _NavItem({
+    required this.label,
+    required this.activeIcon,
+    required this.inactiveIcon,
+  });
+}
+
 class _CustomBottomNavState extends State<CustomBottomNav> {
-  final List<String> _labels = ["Home", "Services", "AMA", "Casedesk"];
-  final List<String> _activeIcons = [
-    'assets/icons/home_active.png',
-    'assets/icons/services_active.png',
-    'assets/icons/ama_active.png',
-    'assets/icons/casedesk_active.png',
-  ];
-  final List<String> _inactiveIcons = [
-    'assets/icons/home_inactive.png',
-    'assets/icons/services_inactive.png',
-    'assets/icons/ama_inactive.png',
-    'assets/icons/casedesk_inactive.png',
+  static const List<_NavItem> _allItems = [
+    _NavItem(
+      label: "Home",
+      activeIcon: 'assets/icons/home_active.png',
+      inactiveIcon: 'assets/icons/home_inactive.png',
+    ),
+    _NavItem(
+      label: "Services",
+      activeIcon: 'assets/icons/services_active.png',
+      inactiveIcon: 'assets/icons/services_inactive.png',
+    ),
+    _NavItem(
+      label: "AMA",
+      activeIcon: 'assets/icons/ama_active.png',
+      inactiveIcon: 'assets/icons/ama_inactive.png',
+    ),
+    _NavItem(
+      label: "Casedesk",
+      activeIcon: 'assets/icons/casedesk_active.png',
+      inactiveIcon: 'assets/icons/casedesk_inactive.png',
+    ),
   ];
 
-  int _indexFromLocation(String location, String? role) {
-    if (location.startsWith(AppPathsForScreen.userHomePath)) return 0;
-    if (location.startsWith(AppPathsForScreen.amaServicesPath)) return 1;
-    if (location.startsWith(AppPathsForScreen.amaPath)) return 2;
-    if (role != null) {
-      if (role == "admin" || role == "advocate") {
-        if (location.startsWith(AppPathsForScreen.caseDeskPath)) return 3;
-      } else if (role == "client") {
-        if (location.startsWith(AppPathsForScreen.overviewCaseDeskPath)) {
-          return 3;
-        }
+  int _indexFromLocation(String location, String? role, List<_NavItem> items) {
+    final roleLower = role?.toLowerCase();
+    String targetLabel = "home";
+
+    if (location.startsWith(AppPathsForScreen.userHomePath)) {
+      targetLabel = "home";
+    } else if (location.startsWith(AppPathsForScreen.amaServicesPath)) {
+      targetLabel = "services";
+    } else if (location.startsWith(AppPathsForScreen.amaPath)) {
+      targetLabel = "ama";
+    } else if (roleLower == "admin" || roleLower == "advocate") {
+      if (location.startsWith(AppPathsForScreen.caseDeskPath)) {
+        targetLabel = "casedesk";
+      }
+    } else if (roleLower == "client") {
+      if (location.startsWith(AppPathsForScreen.overviewCaseDeskPath)) {
+        targetLabel = "casedesk";
       }
     }
-    // if (location.startsWith(AppPathsForScreen.overviewCaseDeskPath)) return 3;
-    return 0;
+
+    final idx = items.indexWhere(
+      (item) => item.label.toLowerCase() == targetLabel,
+    );
+    return idx == -1 ? 0 : idx;
   }
 
-  // void _navigateToIndex(int index) {
-  //   switch (index) {
-  //     case 0:
-  //       context.go(AppPathsForScreen.userHomePath);
-  //       break;
-  //     case 1:
-  //       context.go(AppPathsForScreen.amaServicesPath);
-  //       break;
-  //     case 2:
-  //       context.go(AppPathsForScreen.amaPath);
-  //       break;
-  //     case 3:
-  //       context.go(AppPathsForScreen.caseDeskPath);
-  //       break;
-  //   }
-  // }
-
-  void _navigateToIndex(int index, List<String> labels, String? role) {
-    final label = labels[index].toLowerCase();
+  void _navigateToIndex(int index, List<_NavItem> items, String? role) {
+    final label = items[index].label.toLowerCase();
+    final roleLower = role?.toLowerCase();
 
     if (label == "home") {
-      context.go(AppPathsForScreen.userHomePath);
+      AppNavigation.openTab(context, AppPathsForScreen.userHomePath);
     } else if (label == "services") {
-      context.go(AppPathsForScreen.amaServicesPath);
+      AppNavigation.openTab(context, AppPathsForScreen.amaServicesPath);
     } else if (label == "ama") {
-      context.go(AppPathsForScreen.amaPath);
+      AppNavigation.openTab(context, AppPathsForScreen.amaPath);
     } else if (label == "casedesk") {
-      if (role == null) {
-        context.go(AppPathsForScreen.overviewCaseDeskPath);
-      } else if (role == "admin" || role == "advocate") {
-        context.go(AppPathsForScreen.caseDeskPath);
-      } else if (role == "client") {
-        context.go(AppPathsForScreen.overviewCaseDeskPath);
+      if (roleLower == "admin" || roleLower == "advocate") {
+        AppNavigation.openTab(context, AppPathsForScreen.caseDeskPath);
+      } else {
+        AppNavigation.openTab(context, AppPathsForScreen.overviewCaseDeskPath);
       }
-
-      // context.go(AppPathsForScreen.overviewCaseDeskPath);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // final userRole = context.watch<UserProvider>().role ?? '';
     final userRole = context.watch<RealTimeRoleProvider>().role;
-    // print("found role of the user is $userRole");
+    final roleLower = userRole?.toLowerCase() ?? '';
+    final isDarkMode = context.watch<ThemeProvider>().isDarkMode;
 
     final isUser =
-        userRole == 'user' ||
-        userRole == 'users' ||
-        userRole == 'guest' ||
-        userRole == '';
+        roleLower == 'user' ||
+        roleLower == 'users' ||
+        roleLower == 'guest' ||
+        roleLower.isEmpty;
+    final isLegalExpert = roleLower == 'legal_expert';
+    final isAdvocate = roleLower == 'advocate';
+    final isAdmin = roleLower == 'admin';
 
-    final isLegalExpert = userRole == "legal_expert";
+    final filteredItems = _allItems.where((item) {
+      final key = item.label.toLowerCase();
+      if ((isUser || isLegalExpert) && key == 'casedesk') return false;
+      if ((isAdvocate || isLegalExpert || isAdmin) && key == 'services') {
+        return false;
+      }
+      return true;
+    }).toList();
 
-    final filteredLabels = (isUser || isLegalExpert)
-        ? _labels.where((label) => label.toLowerCase() != 'casedesk').toList()
-        : _labels;
-    final filteredActiveIcons = (isUser || isLegalExpert)
-        ? _activeIcons.sublist(0, 3)
-        : _activeIcons;
-    final filteredInactiveIcons = (isUser || isLegalExpert)
-        ? _inactiveIcons.sublist(0, 3)
-        : _inactiveIcons;
     final mq = MediaQuery.of(context);
     final screenWidth = mq.size.width;
     final bottomInset = mq.padding.bottom;
 
-    // height of nav
-    final navHeight = (screenWidth * 0.15).clamp(52.0, 76.0);
-
-    // ✅ platform-aware bottom spacing
+    final navHeight = (screenWidth * 0.15).clamp(56.0, 74.0);
     final bottomSpacing = Platform.isIOS
-        ? (bottomInset > 0
-              ? bottomInset * 0.4 + 6.0
-              : 10.0) // as before for iOS
-        : (bottomInset > 0
-              ? bottomInset + 10.0
-              : 24.0); // more gap for Android nav buttons
+        ? (bottomInset > 0 ? bottomInset * 0.4 + 6.0 : 10.0)
+        : (bottomInset > 0 ? bottomInset + 10.0 : 20.0);
 
-    final activeColor = const Color(0xFFD29F2A);
-    final inactiveColor = Colors.white70;
-    final totalHeight = navHeight;
-    final navCornerRadius = BorderRadius.circular(
-      (navHeight * 0.45).clamp(10.0, 22.0),
-    );
+    // Espresso Refined (light) vs Night Desk (dark) floating capsule
+    final navBg = isDarkMode
+        ? const Color(0xFF1A1D22)
+        : const Color(0xFF2D2319);
+    final navBorder = isDarkMode
+        ? const Color(0xFF323740)
+        : const Color.fromRGBO(242, 206, 99, 0.28);
+    const activeColor = Color(0xFFF2CE63);
+    final inactiveColor = isDarkMode
+        ? const Color(0xFF8B8881)
+        : const Color.fromRGBO(255, 251, 241, 0.65);
 
-    final location = GoRouterState.of(context).uri.toString();
-    // final activeIndex = _indexFromLocation(location);
+    final navCornerRadius = BorderRadius.circular(20);
 
+    final location = GoRouter.maybeOf(context)?.state.uri.toString() ?? '';
     final activeIndex = _indexFromLocation(
       location,
       userRole,
-    ).clamp(0, filteredLabels.length - 1);
+      filteredItems,
+    ).clamp(0, filteredItems.length - 1);
 
     return SafeArea(
       top: false,
       bottom: false,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(18, 0, 18, bottomSpacing),
-        child: ClipRRect(
-          borderRadius: navCornerRadius,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-            child: Container(
-              height: totalHeight,
-              decoration: BoxDecoration(
-                borderRadius: navCornerRadius,
-                border: GradientBoxBorder(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color.fromRGBO(210, 159, 42, 0.65),
-                      Color.fromRGBO(255, 255, 255, 0.65),
-                    ],
-                  ),
-                  width: 1.8,
-                ),
-                color: const Color.fromRGBO(45, 35, 25, 0.70), // ✅ changed here
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+        padding: EdgeInsets.fromLTRB(16, 0, 16, bottomSpacing),
+        child: Container(
+          height: navHeight,
+          decoration: BoxDecoration(
+            color: navBg,
+            borderRadius: navCornerRadius,
+            border: Border.all(color: navBorder, width: 1),
+            boxShadow: const [
+              BoxShadow(
+                color: Color.fromRGBO(0, 0, 0, 0.22),
+                blurRadius: 20,
+                offset: Offset(0, 8),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: List.generate(filteredLabels.length, (index) {
-                  final isActive = activeIndex == index;
-                  final iconSize = (navHeight * 0.32).clamp(20.0, 26.0);
-                  final labelSize = (navHeight * 0.18).clamp(10.0, 13.0);
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: List.generate(filteredItems.length, (index) {
+              final item = filteredItems[index];
+              final isActive = activeIndex == index;
+              final iconSize = (navHeight * 0.32).clamp(20.0, 24.0);
+              final labelSize = (navHeight * 0.18).clamp(10.5, 12.5);
 
-                  return Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        // if (!isActive) _navigateToIndex(index);
-                        if (!isActive)
-                          _navigateToIndex(index, filteredLabels, userRole);
-                      },
-                      splashColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: navHeight * 0.08,
+              return Expanded(
+                child: InkWell(
+                  borderRadius: navCornerRadius,
+                  onTap: () {
+                    if (!isActive) {
+                      _navigateToIndex(index, filteredItems, userRole);
+                    }
+                  },
+                  splashColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: navHeight * 0.08),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Image.asset(
+                          isActive ? item.activeIcon : item.inactiveIcon,
+                          width: iconSize,
+                          height: iconSize,
+                          color: isActive ? activeColor : inactiveColor,
+                          errorBuilder: (_, __, ___) => Icon(
+                            Icons.circle_outlined,
+                            size: iconSize,
+                            color: isActive ? activeColor : inactiveColor,
+                          ),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Image.asset(
-                              // isActive
-                              //     ? _activeIcons[index]
-                              //     : _inactiveIcons[index],
-                              isActive
-                                  ? filteredActiveIcons[index]
-                                  : filteredInactiveIcons[index],
-                              width: iconSize,
-                              height: iconSize,
-                              color: isActive ? activeColor : inactiveColor,
-                            ),
-                            SizedBox(height: navHeight * 0.05),
-                            Text(
-                              // _labels[index],
-                              filteredLabels[index],
-                              style: TextStyle(
-                                fontFamily: "Outfit",
-                                fontWeight: FontWeight.w400,
-                                fontSize: labelSize,
-                                color: isActive ? activeColor : Colors.white,
-                              ),
-                            ),
-                          ],
+                        SizedBox(height: navHeight * 0.05),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.outfit(
+                            fontWeight: isActive
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            fontSize: labelSize,
+                            color: isActive ? activeColor : inactiveColor,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  );
-                }),
-              ),
-            ),
+                  ),
+                ),
+              );
+            }),
           ),
         ),
       ),
@@ -231,7 +230,7 @@ class _CustomBottomNavState extends State<CustomBottomNav> {
   }
 }
 
-/// Gradient border painter
+/// Gradient border painter (retained for backwards compatibility if referenced).
 class GradientBoxBorder extends BoxBorder {
   final Gradient gradient;
   final double width;

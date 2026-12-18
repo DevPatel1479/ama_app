@@ -1,41 +1,4 @@
-import 'package:intl/intl.dart' show DateFormat;
-
-DateTime? _parseFirestoreTimestamp(dynamic value) {
-  if (value == null) return null;
-
-  try {
-    // 1️⃣ Firestore Timestamp map
-    if (value is Map && value.containsKey('_seconds')) {
-      final int seconds = (value['_seconds'] as num).toInt();
-      final int nanos = ((value['_nanoseconds'] as num?) ?? 0).toInt();
-
-      final int millis = seconds * 1000 + (nanos ~/ 1000000);
-
-      return DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true).toLocal();
-    }
-
-    // 2️⃣ Milliseconds since epoch
-    if (value is num) {
-      return DateTime.fromMillisecondsSinceEpoch(value.toInt()).toLocal();
-    }
-
-    // 3️⃣ ISO 8601 string
-    if (value is String) {
-      final iso = DateTime.tryParse(value);
-      if (iso != null) return iso.toLocal();
-
-      // 4️⃣ Human readable backend format
-      // "August 1, 2025 at 4:16:38 AM UTC+5:30"
-      return DateFormat(
-        "MMMM d, yyyy 'at' h:mm:ss a 'UTC'Z",
-      ).parse(value, true).toLocal();
-    }
-  } catch (e) {
-    // debugPrint("❌ Failed to parse timestamp: $value | $e");
-  }
-
-  return null;
-}
+import 'package:ama_legal_solutions/models/model_parsers.dart';
 
 class BillcutLead {
   final String id;
@@ -72,25 +35,26 @@ class BillcutLead {
 
   factory BillcutLead.fromFirestore(Map<String, dynamic> json) {
     return BillcutLead(
-      id: json['id'] ?? '',
-      address: json['address'] as String?,
-      assignedToId: json['assignedToId'] as String?,
-      assignedTo: json['assigned_to'] as String?,
-      category: json['category'] as String?,
-      date: (json['date'] as num?)?.toInt(),
-      debtRange: json['debt_range'] as String?,
-      email: json['email'] as String?,
-      income: json['income'] as String?,
-      mobile: json['mobile'] as String?,
-      name: json['name'] as String?,
-      salesNotes: json['sales_notes'] as String?,
-      lastModified: _parseFirestoreTimestamp(json['lastModified']),
-      syncedDate: _parseFirestoreTimestamp(json['synced_date']),
+      id: ModelParsers.asString(json['id']),
+      address: ModelParsers.asNullableString(json['address']),
+      assignedToId: ModelParsers.asNullableString(json['assignedToId']),
+      assignedTo: ModelParsers.asNullableString(json['assigned_to']),
+      category: ModelParsers.asNullableString(json['category']),
+      date: ModelParsers.asNullableInt(json['date']),
+      debtRange: ModelParsers.asNullableString(json['debt_range']),
+      email: ModelParsers.asNullableString(json['email']),
+      income: ModelParsers.asNullableString(json['income']),
+      mobile: ModelParsers.asNullableString(json['mobile']),
+      name: ModelParsers.asNullableString(json['name']),
+      salesNotes: ModelParsers.asNullableString(json['sales_notes']),
+      lastModified: ModelParsers.asDateTime(json['lastModified']),
+      syncedDate: ModelParsers.asDateTime(json['synced_date']),
     );
   }
 
   Map<String, dynamic> toFirestore() {
     return {
+      'id': id,
       'address': address,
       'assignedToId': assignedToId,
       'assigned_to': assignedTo,

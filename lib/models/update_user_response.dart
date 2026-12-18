@@ -1,3 +1,5 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class UpdateUserResponse {
   final bool success;
   final String message;
@@ -11,11 +13,9 @@ class UpdateUserResponse {
 
   factory UpdateUserResponse.fromJson(Map<String, dynamic> json) {
     return UpdateUserResponse(
-      success: json['success'] ?? false,
-      message: json['message'] ?? '',
-      updated: json['updated'] != null
-          ? Map<String, dynamic>.from(json['updated'])
-          : null,
+      success: ModelParsers.asBool(json['success']),
+      message: ModelParsers.asString(json['message']),
+      updated: ModelParsers.asMap(json['updated']),
     );
   }
 

@@ -5,20 +5,21 @@ import 'package:ama_legal_solutions/custom_widgets/golden_light_theme_layout.dar
 import 'package:ama_legal_solutions/db/storage/local/local_storage_helper.dart';
 import 'package:ama_legal_solutions/provider/ama/question_provider.dart';
 import 'package:ama_legal_solutions/provider/raise_query/query_provider.dart';
-import 'package:ama_legal_solutions/routes/app_paths_screen.dart';
+import 'package:ama_legal_solutions/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 class LightRaiseQueryScreen extends StatefulWidget {
   final bool? isQuestionPosting;
   final bool? isFilingDispute;
+  final String? initialService;
   const LightRaiseQueryScreen({
     super.key,
     this.isQuestionPosting,
     this.isFilingDispute,
+    this.initialService,
   });
 
   @override
@@ -29,6 +30,7 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
   final TextEditingController _queryController = TextEditingController();
   String? selectedService;
   bool isQuestedPosted = false;
+  bool _isSubmitting = false;
 
   final List<String> services = [
     "Banking & Finance",
@@ -46,139 +48,87 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
   ];
 
   @override
-  Widget build(BuildContext context) {
-    SystemChrome.setSystemUIOverlayStyle(
-      SystemUiOverlayStyle(
-        statusBarColor: Color(0xFFD29F2A),
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
-      ),
-    );
+  void initState() {
+    super.initState();
+    final s = widget.initialService;
+    if (s != null && services.contains(s)) selectedService = s;
+  }
 
+  @override
+  void dispose() {
+    _queryController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
     const scaleFactor = 0.85;
 
-    final headerVisualHeight = screenHeight * 0.03; // tweak if you need taller
-    final appBarHeight =
-        MediaQuery.of(context).padding.top + headerVisualHeight;
-    return Scaffold(
-      backgroundColor: Color(0xFFF8BD00),
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: const Color.fromARGB(255, 244, 206, 83),
-        surfaceTintColor: Colors.transparent,
-        automaticallyImplyLeading: false,
-        systemOverlayStyle: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
-        ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFBF7EE),
+        appBar: AppBar(
+          elevation: 0,
+          backgroundColor: const Color(0xFFFBF7EE),
+          surfaceTintColor: Colors.transparent,
+          automaticallyImplyLeading: false,
+          systemOverlayStyle: const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.dark,
+            statusBarBrightness: Brightness.light,
+          ),
+          shape: const Border(
+            bottom: BorderSide(color: Color(0xFFEAE0CD), width: 1),
+          ),
+          titleSpacing: 0,
+          toolbarHeight: kToolbarHeight,
+          title: Row(
+            children: [
+              IconButton(
+                padding: EdgeInsets.zero, // remove default padding
 
-        // ⭐ NATIVE WAY TO ROUND ONLY BOTTOM
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.only(
-            bottomLeft: Radius.circular(screenWidth * 0.07),
-            bottomRight: Radius.circular(screenWidth * 0.07),
+                icon: Image.asset(
+                  AppAssets.backArrowIcon,
+                  width: screenWidth * 0.06,
+                  height: screenWidth * 0.06,
+                  fit: BoxFit.contain,
+                  color: const Color(0xFF2D2319),
+                ),
+                onPressed: () => AppNavigation.goBack(context),
+                splashRadius: 24, // optional, makes tap area bigger
+              ),
+
+              // SizedBox(width: screenWidth * 0.02 * scaleFactor),
+              Text(
+                (widget.isQuestionPosting != null &&
+                        widget.isQuestionPosting == true)
+                    ? "Ask a Question"
+                    : widget.isFilingDispute == true
+                    ? "Free Consultation"
+                    : "Talk to a Lawyer",
+                style: GoogleFonts.outfit(
+                  fontSize: screenWidth * 0.055,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF2D2319),
+                ),
+              ),
+            ],
           ),
         ),
 
-        titleSpacing: 0,
-        toolbarHeight: kToolbarHeight,
-
-        title: Row(
-          children: [
-            IconButton(
-              padding: EdgeInsets.zero, // remove default padding
-
-              icon: Image.asset(
-                AppAssets.backArrowIcon,
-                width: screenWidth * 0.06,
-                height: screenWidth * 0.06,
-                fit: BoxFit.contain,
-                color: Colors.black,
-              ),
-              onPressed: () =>
-                  (widget.isQuestionPosting != null &&
-                      widget.isQuestionPosting == true &&
-                      isQuestedPosted == true)
-                  ? context.go(AppPathsForScreen.userHomePath)
-                  : Navigator.pop(context),
-              splashRadius: 24, // optional, makes tap area bigger
-            ),
-
-            // SizedBox(width: screenWidth * 0.02 * scaleFactor),
-            Text(
-              (widget.isQuestionPosting != null &&
-                      widget.isQuestionPosting == true)
-                  ? "Ask a Question"
-                  : "Raise your Queries",
-              style: GoogleFonts.outfit(
-                fontSize: screenWidth * 0.055,
-                fontWeight: FontWeight.w600,
-                color: Colors.black,
-              ),
-            ),
-          ],
-        ),
-      ),
-
-      body: SafeArea(
-        child: GradientTopLayout(
-          screenName: "home",
-          // headerContent: Container(
-          //   width: double.infinity,
-
-          //   padding: EdgeInsets.symmetric(
-          //     horizontal: screenWidth * 0.04 * scaleFactor,
-          //     vertical: screenHeight * 0.015 * scaleFactor,
-          //   ),
-          //   decoration: BoxDecoration(
-          //     color: const Color(0xFFD29F2A),
-          //     borderRadius: BorderRadius.only(
-          //       bottomLeft: Radius.circular(screenWidth * 0.07), // ~responsive
-          //       bottomRight: Radius.circular(screenWidth * 0.07), // ~responsive
-          //     ),
-          //   ),
-
-          //   child: Column(
-          //     children: [
-          //       /// Fixed Custom AppBar
-          //       Row(
-          //         children: [
-          //           GestureDetector(
-          //             onTap: () =>
-          //                 (widget.isQuestionPosting != null &&
-          //                     widget.isQuestionPosting == true)
-          //                 ? context.go(AppPathsForScreen.userHomePath)
-          //                 : Navigator.pop(context),
-          //             child: Image.asset(
-          //               AppAssets.backArrowIcon,
-          //               width: screenWidth * 0.05,
-          //               height: screenWidth * 0.05,
-          //               fit: BoxFit.contain,
-          //               color: Colors.black,
-          //             ),
-          //           ),
-          //           SizedBox(width: screenWidth * 0.12 * scaleFactor),
-          //           Text(
-          //             "Raise your Queries",
-          //             style: GoogleFonts.outfit(
-          //               fontSize: screenWidth * 0.065 * scaleFactor,
-          //               fontWeight: FontWeight.w600,
-          //               color: Colors.black,
-          //             ),
-          //           ),
-          //         ],
-          //       ),
-          //     ],
-          //   ),
-          // ),
-          child:
-              /// Scrollable content below
-              ///
-              ///
-              Column(
+        body: SafeArea(
+          child: GradientTopLayout(
+            screenName: "home",
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   SizedBox(height: screenHeight * 0.02),
@@ -187,13 +137,15 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                   SizedBox(
                     width: screenWidth * 0.9 * scaleFactor,
                     child: Text(
-                      "If you have any inquiries, get in touch with Us.",
+                      (widget.isQuestionPosting == true)
+                          ? "Ask anything about your legal issue. Our experts usually reply within 45 minutes."
+                          : "Tell us your problem. A legal expert will review it and get back to you.",
                       textAlign: TextAlign.center,
                       style: GoogleFonts.outfit(
-                        fontSize: screenWidth * 0.050 * scaleFactor,
-                        fontWeight: FontWeight.w300,
-                        color: Colors.black,
-                        height: 1.0,
+                        fontSize: screenWidth * 0.048 * scaleFactor,
+                        fontWeight: FontWeight.w400,
+                        color: const Color(0xFF5F5347),
+                        height: 1.35,
                       ),
                     ),
                   ),
@@ -210,9 +162,9 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                           child: Text(
                             "Select Service",
                             style: GoogleFonts.outfit(
-                              fontSize: screenWidth * 0.055 * scaleFactor,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.black,
+                              fontSize: screenWidth * 0.052 * scaleFactor,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF2D2319),
                             ),
                           ),
                         ),
@@ -224,8 +176,11 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                           child: Container(
                             width: double.infinity,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(25),
-                              color: const Color.fromARGB(255, 217, 188, 121),
+                              borderRadius: BorderRadius.circular(16),
+                              color: Colors.white,
+                              border: Border.all(
+                                color: const Color(0xFFE9DFCC),
+                              ),
                             ),
                             padding: EdgeInsets.symmetric(
                               horizontal: screenWidth * 0.05 * scaleFactor,
@@ -234,25 +189,23 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<String>(
                                 value: selectedService,
-                                dropdownColor: const Color.fromARGB(
-                                  255,
-                                  217,
-                                  188,
-                                  121,
+                                dropdownColor: Colors.white,
+                                icon: const Icon(
+                                  Icons.arrow_drop_down,
+                                  color: Color(0xFF5F5347),
                                 ),
-                                icon: const Icon(Icons.arrow_drop_down),
                                 isExpanded: true,
-                                borderRadius: BorderRadius.circular(15),
+                                borderRadius: BorderRadius.circular(16),
                                 hint: Text(
                                   "Select a Service",
                                   style: GoogleFonts.outfit(
                                     fontSize: screenWidth * 0.04,
-                                    color: Colors.black.withOpacity(0.6),
+                                    color: const Color(0xFF766A5C),
                                   ),
                                 ),
                                 style: GoogleFonts.outfit(
                                   fontSize: screenWidth * 0.04,
-                                  color: Colors.black,
+                                  color: const Color(0xFF2D2319),
                                 ),
                                 onChanged: (value) {
                                   setState(() {
@@ -291,9 +244,9 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                             ? "Question"
                             : "Query",
                         style: GoogleFonts.outfit(
-                          fontSize: screenWidth * 0.055 * scaleFactor, // ~22px
-                          fontWeight: FontWeight.w500,
-                          color: Colors.black,
+                          fontSize: screenWidth * 0.052 * scaleFactor,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF2D2319),
                         ),
                       ),
                     ),
@@ -315,8 +268,9 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                             vertical: screenHeight * 0.02,
                           ),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(25),
-                            color: const Color.fromARGB(255, 217, 188, 121),
+                            borderRadius: BorderRadius.circular(16),
+                            color: Colors.white,
+                            border: Border.all(color: const Color(0xFFE9DFCC)),
                           ),
                           child: TextField(
                             controller: _queryController,
@@ -326,8 +280,8 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                             textAlignVertical: TextAlignVertical.top,
                             style: GoogleFonts.outfit(
                               fontSize: screenWidth * 0.04,
-                              color: Colors.black,
-                              fontWeight: FontWeight.w300,
+                              color: const Color(0xFF2D2319),
+                              fontWeight: FontWeight.w400,
                             ),
                             decoration: InputDecoration(
                               hintText:
@@ -337,7 +291,7 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                                   : "Raise your Query...",
                               hintStyle: GoogleFonts.outfit(
                                 fontSize: screenWidth * 0.04,
-                                color: Colors.black.withOpacity(0.5),
+                                color: const Color(0xFF766A5C),
                               ),
                               border: InputBorder.none,
                             ),
@@ -351,28 +305,14 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                     ///
                     Consumer<QueryProvider>(
                       builder: (context, provider, _) {
+                        final busy = provider.isLoading || _isSubmitting;
                         return SizedBox(
                           width: screenWidth * 0.9 * scaleFactor,
                           height: screenHeight * 0.06 * scaleFactor,
                           child: ElevatedButton(
-                            onPressed: provider.isLoading
+                            onPressed: busy
                                 ? null
                                 : () async {
-                                    final role =
-                                        await LocalStorageHelper.getString(
-                                          "userRole",
-                                        ) ??
-                                        '';
-                                    final phone =
-                                        await LocalStorageHelper.getString(
-                                          "userPhone",
-                                        ) ??
-                                        '';
-                                    final name =
-                                        await LocalStorageHelper.getString(
-                                          "userName",
-                                        ) ??
-                                        "";
                                     final queryText = _queryController.text
                                         .trim();
                                     if (selectedService == null &&
@@ -392,72 +332,95 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                                       );
                                       return;
                                     }
-
-                                    if (widget.isFilingDispute != null &&
-                                        widget.isFilingDispute == true) {
+                                    setState(() => _isSubmitting = true);
+                                    try {
+                                      final role =
+                                          (await LocalStorageHelper.getString(
+                                                    "userRole",
+                                                  ) ??
+                                                  '')
+                                              .trim();
+                                      final phone =
+                                          (await LocalStorageHelper.getString(
+                                                    "userPhone",
+                                                  ) ??
+                                                  '')
+                                              .trim();
+                                      final name =
+                                          (await LocalStorageHelper.getString(
+                                                    "userName",
+                                                  ) ??
+                                                  '')
+                                              .trim();
                                       if (!context.mounted) return;
-                                      await provider.raiseQuery(
-                                        context: context,
-                                        role: role,
-                                        phone: phone,
-                                        name: name,
-                                        queryText: queryText,
-                                        selectedService: selectedService,
-                                        fileDispute: true,
-                                      );
-                                      if (provider.successMessage != null) {
-                                        print(provider.successMessage);
-                                        if (!context.mounted) return;
-                                        context.pop();
+                                      if (phone.isEmpty) {
                                         showCustomMessage(
                                           context,
-                                          provider.successMessage ?? "",
-                                          false,
+                                          "Session expired. Please log in again.",
+                                          true,
                                         );
+                                        return;
                                       }
-                                    } else {
+                                      final isDispute =
+                                          widget.isFilingDispute == true;
                                       final success = await provider.raiseQuery(
                                         context: context,
                                         role: role,
                                         phone: phone,
                                         name: name,
                                         queryText: queryText,
-                                        fileDispute: false,
+                                        selectedService: isDispute
+                                            ? selectedService
+                                            : null,
+                                        fileDispute: isDispute,
                                       );
-
+                                      if (!context.mounted) return;
                                       if (success) {
-                                        context.pop(true);
+                                        _queryController.clear();
+                                        AppNavigation.goBack(
+                                          context,
+                                          result: true,
+                                        );
+                                      }
+                                    } finally {
+                                      if (mounted) {
+                                        setState(() => _isSubmitting = false);
+                                      } else {
+                                        _isSubmitting = false;
                                       }
                                     }
-
-                                    _queryController.clear();
                                   },
                             style: ElevatedButton.styleFrom(
                               padding: EdgeInsets.zero,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(25),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                               backgroundColor: Colors.transparent,
-                              shadowColor: Colors.black.withOpacity(0.3),
-                              elevation: 6,
+                              shadowColor: Colors.transparent,
+                              elevation: 0,
                             ),
                             child: Ink(
                               decoration: BoxDecoration(
-                                color: Colors.black,
-                                borderRadius: BorderRadius.circular(25),
+                                color: const Color(0xFF2D2319),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                               child: Center(
-                                child: provider.isLoading
-                                    ? const CircularProgressIndicator(
-                                        color: Colors.white,
+                                child: busy
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: Color(0xFFFFFBF1),
+                                        ),
                                       )
                                     : Text(
                                         "Submit",
                                         style: GoogleFonts.outfit(
                                           fontSize:
                                               screenWidth * 0.05 * scaleFactor,
-                                          fontWeight: FontWeight.w500,
-                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFFFFFBF1),
                                         ),
                                       ),
                               ),
@@ -469,14 +432,17 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                   else
                     Consumer<QuestionProvider>(
                       builder: (context, provider, _) {
+                        final busy = provider.isLoading || _isSubmitting;
                         return SizedBox(
                           width: screenWidth * 0.9 * scaleFactor,
                           height: screenHeight * 0.06 * scaleFactor,
                           child: ElevatedButton(
-                            onPressed: provider.isLoading
+                            onPressed: busy
                                 ? null
                                 : () async {
-                                    if (_queryController.text.isEmpty) {
+                                    final content = _queryController.text
+                                        .trim();
+                                    if (content.isEmpty) {
                                       showCustomMessage(
                                         context,
                                         "Please enter your question",
@@ -484,70 +450,103 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                                       );
                                       return;
                                     }
-
-                                    final phone =
-                                        await LocalStorageHelper.getString(
-                                          "userPhone",
+                                    setState(() => _isSubmitting = true);
+                                    try {
+                                      final phone =
+                                          (await LocalStorageHelper.getString(
+                                                    "userPhone",
+                                                  ) ??
+                                                  '')
+                                              .trim();
+                                      final role =
+                                          (await LocalStorageHelper.getString(
+                                                    "userRole",
+                                                  ) ??
+                                                  '')
+                                              .trim();
+                                      final name =
+                                          (await LocalStorageHelper.getString(
+                                                    "userName",
+                                                  ) ??
+                                                  '')
+                                              .trim();
+                                      final profilePhotoUrl =
+                                          await LocalStorageHelper.getString(
+                                            "profile_photo_url",
+                                          );
+                                      if (!context.mounted) return;
+                                      if (phone.isEmpty || role.isEmpty) {
+                                        showCustomMessage(
+                                          context,
+                                          "Session expired. Please log in again.",
+                                          true,
                                         );
-                                    final role =
-                                        await LocalStorageHelper.getString(
-                                          "userRole",
+                                        return;
+                                      }
+                                      final userId = "${role}_$phone";
+                                      final posted = await provider
+                                          .createQuestion(
+                                            context,
+                                            userId: userId,
+                                            userName: name.isNotEmpty
+                                                ? name
+                                                : 'AMA Member',
+                                            userRole: role,
+                                            phone: phone,
+                                            content: content,
+                                            profileImgUrl: profilePhotoUrl,
+                                          );
+                                      if (!context.mounted) return;
+                                      if (posted) {
+                                        _queryController.clear();
+                                        setState(() {
+                                          isQuestedPosted = true;
+                                          selectedService = null;
+                                        });
+                                        AppNavigation.goBack(
+                                          context,
+                                          result: true,
                                         );
-                                    final name =
-                                        await LocalStorageHelper.getString(
-                                          "userName",
-                                        );
-                                    final profilePhotoUrl =
-                                        await LocalStorageHelper.getString(
-                                          "profile_photo_url",
-                                        );
-                                    final userId = "${role}_${phone}";
-                                    // print("profile img url $profilePhotoUrl");
-                                    await provider.createQuestion(
-                                      context,
-                                      userId: userId,
-                                      userName: name!,
-                                      userRole: role!,
-                                      phone: phone!,
-                                      content: _queryController.text.trim(),
-                                      profileImgUrl: profilePhotoUrl,
-                                    );
-
-                                    _queryController.clear();
-
-                                    setState(() {
-                                      isQuestedPosted = true;
-                                      selectedService = null;
-                                    });
-                                    await Future.delayed(Duration(seconds: 2));
-                                    Navigator.pop(context);
+                                      }
+                                    } finally {
+                                      if (mounted) {
+                                        setState(() => _isSubmitting = false);
+                                      } else {
+                                        _isSubmitting = false;
+                                      }
+                                    }
                                   },
                             style: ElevatedButton.styleFrom(
                               padding: EdgeInsets.zero,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(25),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                               backgroundColor: Colors.transparent,
-                              shadowColor: Colors.black.withOpacity(0.3),
-                              elevation: 6,
+                              shadowColor: Colors.transparent,
+                              elevation: 0,
                             ),
                             child: Ink(
                               decoration: BoxDecoration(
-                                color: Colors.black,
-                                borderRadius: BorderRadius.circular(25),
+                                color: const Color(0xFF2D2319),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                               child: Center(
-                                child: provider.isLoading
-                                    ? const CircularProgressIndicator(
-                                        color: Colors.white,
+                                child: busy
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: Color(0xFFFFFBF1),
+                                        ),
                                       )
                                     : Text(
                                         "Submit",
                                         style: GoogleFonts.outfit(
                                           fontSize:
                                               screenWidth * 0.05 * scaleFactor,
-                                          fontWeight: FontWeight.w500,
-                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFFFFFBF1),
                                         ),
                                       ),
                               ),
@@ -558,10 +557,10 @@ class _LightRaiseQueryScreenState extends State<LightRaiseQueryScreen> {
                     ),
                 ],
               ),
+            ),
+          ),
         ),
       ),
-
-      // bottomNavigationBar: const CustomBottomNav(),
     );
   }
 }

@@ -1,11 +1,6 @@
 import 'package:ama_legal_solutions/provider/theme/theme_provider.dart';
-
-import 'package:ama_legal_solutions/screens/features/dark_theme/dark_payment_view_screen.dart';
-
-import 'package:ama_legal_solutions/screens/features/light_theme/light_payment_view_screen.dart';
-
+import 'package:ama_legal_solutions/screens/features/payment/payment_details_screen.dart';
 import 'package:flutter/material.dart';
-
 import 'package:provider/provider.dart';
 
 class PaymentViewHelper extends StatelessWidget {
@@ -14,17 +9,6 @@ class PaymentViewHelper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = context.watch<ThemeProvider>().isDarkMode;
-
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOut,
-      switchOutCurve: Curves.easeIn,
-      transitionBuilder: (child, animation) {
-        return FadeTransition(opacity: animation, child: child);
-      },
-      child: isDark
-          ? const DarkPaymentViewScreen(key: ValueKey('dark'))
-          : const LightPaymentViewScreen(key: ValueKey('light')),
-    );
+    return PaymentDetailsScreen(isDark: isDark);
   }
 }

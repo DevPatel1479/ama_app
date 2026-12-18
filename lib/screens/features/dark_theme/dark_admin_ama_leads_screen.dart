@@ -1,45 +1,34 @@
 import 'dart:ui';
+
 import 'package:ama_legal_solutions/config/constants/app_assets_constants.dart';
 import 'package:ama_legal_solutions/models/ama_lead_model.dart';
 import 'package:ama_legal_solutions/models/bill_cut_leads_model.dart';
 import 'package:ama_legal_solutions/provider/ama/ama_leads_provider.dart';
 import 'package:ama_legal_solutions/provider/billcut/billcut_leads_provider.dart';
+import 'package:ama_legal_solutions/routes/app_navigation.dart';
+import 'package:ama_legal_solutions/utils/contact_launcher.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-class _AmaLeadsAppBar extends SliverPersistentHeaderDelegate {
+class _AmaLeadsAppBar extends StatelessWidget {
   final double screenWidth;
-  final double screenHeight;
 
-  _AmaLeadsAppBar({required this.screenWidth, required this.screenHeight});
-
-  final double extraHeight = 40;
+  const _AmaLeadsAppBar({required this.screenWidth});
 
   @override
-  double get minExtent =>
-      kToolbarHeight +
-      MediaQueryData.fromWindow(WidgetsBinding.instance.window).padding.top +
-      extraHeight;
-
-  @override
-  double get maxExtent =>
-      kToolbarHeight +
-      MediaQueryData.fromWindow(WidgetsBinding.instance.window).padding.top +
-      extraHeight;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
+  Widget build(BuildContext context) {
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
         child: Container(
-          color: const Color(0xFF171717).withOpacity(0.65),
+          decoration: BoxDecoration(
+            color: const Color(0xFF121417).withValues(alpha: 0.92),
+            border: const Border(
+              bottom: BorderSide(color: Color(0xFF292D34), width: 1),
+            ),
+          ),
           padding: EdgeInsets.only(
             top: MediaQuery.of(context).padding.top + 8,
             left: 10,
@@ -56,16 +45,17 @@ class _AmaLeadsAppBar extends SliverPersistentHeaderDelegate {
                   width: screenWidth * 0.06,
                   height: screenWidth * 0.06,
                   fit: BoxFit.contain,
+                  color: const Color(0xFFECE7DF),
                 ),
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => AppNavigation.goBack(context),
                 splashRadius: 24,
               ),
               const SizedBox(width: 16),
-              const Text(
+              Text(
                 'Leads',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
+                style: GoogleFonts.outfit(
+                  color: const Color(0xFFECE7DF),
+                  fontSize: 21,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -75,10 +65,6 @@ class _AmaLeadsAppBar extends SliverPersistentHeaderDelegate {
       ),
     );
   }
-
-  @override
-  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) =>
-      false;
 }
 
 String _formatSyncedAt(DateTime? date) {
@@ -92,28 +78,20 @@ class AdminLeadCard extends StatelessWidget {
 
   const AdminLeadCard({super.key, required this.lead});
 
-  Future<void> _openDialer(String phone) async {
-    final uri = Uri.parse("tel:$phone");
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final isSmall = MediaQuery.of(context).size.width < 360;
-    // print(
-    //   "Rendering lead: ${lead.name}, assigned to: ${lead.assignedTo}, mobile: ${lead.mobile}",
-    // );
+    final phone = lead.mobile.toString().trim();
+    final hasPhone = phone.isNotEmpty && phone != '0' && phone != 'null';
     return InkWell(
-      onTap: () => _openDialer(lead.mobile.toString()),
+      onTap: hasPhone ? () => FirmContact.call(context, phone: phone) : null,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF1F1F1F).withOpacity(0.9),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withOpacity(0.06)),
+          color: const Color(0xFF1B1E23),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF2A2E35)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,8 +105,8 @@ class AdminLeadCard extends StatelessWidget {
                     lead.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white,
+                    style: GoogleFonts.outfit(
+                      color: const Color(0xFFECE7DF),
                       fontSize: isSmall ? 14 : 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -141,13 +119,13 @@ class AdminLeadCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.06),
+                    color: const Color(0xFF23272E),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     _formatSyncedAt(lead.syncedAt),
-                    style: TextStyle(
-                      color: Colors.grey.shade300,
+                    style: GoogleFonts.outfit(
+                      color: const Color(0xFF9A968F),
                       fontSize: isSmall ? 10 : 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -164,19 +142,20 @@ class AdminLeadCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     "Source: ${lead.sourceDatabase}",
-                    style: TextStyle(
-                      color: Colors.white60,
+                    style: GoogleFonts.outfit(
+                      color: const Color(0xFFB9B4AC),
                       fontSize: isSmall ? 12 : 13,
                     ),
                   ),
                 ),
-                const Icon(Icons.call, size: 16, color: Colors.greenAccent),
+                const Icon(Icons.call, size: 16, color: Color(0xFF56C288)),
                 const SizedBox(width: 6),
                 Text(
-                  lead.mobile.toString(),
-                  style: TextStyle(
-                    color: Colors.greenAccent,
+                  hasPhone ? phone : '—',
+                  style: GoogleFonts.outfit(
+                    color: const Color(0xFF56C288),
                     fontSize: isSmall ? 13 : 14,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -193,13 +172,13 @@ class AdminLeadCard extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.06),
+                  color: const Color(0xFF23272E),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   "Assigned: ${lead.assignedToRaw.isNotEmpty ? lead.assignedToRaw : lead.assignedTo}",
-                  style: TextStyle(
-                    color: Colors.white70,
+                  style: GoogleFonts.outfit(
+                    color: const Color(0xFFB9B4AC),
                     fontSize: isSmall ? 11 : 12,
                   ),
                 ),
@@ -217,26 +196,21 @@ class AdminBillCutLeadCard extends StatelessWidget {
 
   const AdminBillCutLeadCard({super.key, required this.lead});
 
-  Future<void> _openDialer(String phone) async {
-    final uri = Uri.parse("tel:$phone");
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final isSmall = MediaQuery.of(context).size.width < 360;
+    final phone = (lead.mobile ?? '').trim();
+    final hasPhone = phone.isNotEmpty && phone != 'null';
 
     return InkWell(
-      onTap: () => _openDialer(lead.mobile.toString()),
+      onTap: hasPhone ? () => FirmContact.call(context, phone: phone) : null,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF1F1F1F).withOpacity(0.9),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withOpacity(0.06)),
+          color: const Color(0xFF1B1E23),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF2A2E35)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,8 +224,8 @@ class AdminBillCutLeadCard extends StatelessWidget {
                     lead.name ?? "N/A",
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white,
+                    style: GoogleFonts.outfit(
+                      color: const Color(0xFFECE7DF),
                       fontSize: isSmall ? 14 : 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -264,13 +238,13 @@ class AdminBillCutLeadCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.06),
+                    color: const Color(0xFF23272E),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     _formatSyncedAt(lead.syncedDate),
-                    style: TextStyle(
-                      color: Colors.grey.shade300,
+                    style: GoogleFonts.outfit(
+                      color: const Color(0xFF9A968F),
                       fontSize: isSmall ? 10 : 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -292,15 +266,15 @@ class AdminBillCutLeadCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.06),
+                      color: const Color(0xFF23272E),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       "Assigned: ${lead.assignedTo ?? '—'}",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white70,
+                      style: GoogleFonts.outfit(
+                        color: const Color(0xFFB9B4AC),
                         fontSize: isSmall ? 11 : 12,
                       ),
                     ),
@@ -313,12 +287,12 @@ class AdminBillCutLeadCard extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.call, size: 16, color: Colors.greenAccent),
+                    const Icon(Icons.call, size: 16, color: Color(0xFF56C288)),
                     const SizedBox(width: 6),
                     Text(
-                      lead.mobile.toString(),
-                      style: TextStyle(
-                        color: Colors.greenAccent,
+                      hasPhone ? phone : '—',
+                      style: GoogleFonts.outfit(
+                        color: const Color(0xFF56C288),
                         fontSize: isSmall ? 13 : 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -343,7 +317,7 @@ class AdminLeadsHeader extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      color: const Color(0xFF1F1F1F),
+      color: const Color(0xFF1B1E23),
       child: Row(
         children: [
           _head("Name", flex: 2, isSmall: isSmall),
@@ -360,8 +334,8 @@ class AdminLeadsHeader extends StatelessWidget {
       flex: flex,
       child: Text(
         text,
-        style: TextStyle(
-          color: Colors.white,
+        style: GoogleFonts.outfit(
+          color: const Color(0xFFECE7DF),
           fontSize: isSmall ? 12 : 13,
           fontWeight: FontWeight.w600,
         ),
@@ -395,11 +369,11 @@ class AdminLeadsTabBar extends StatelessWidget {
 
     return Container(
       margin: EdgeInsets.symmetric(horizontal: w * 0.04, vertical: 8),
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F).withOpacity(0.9),
+        color: const Color(0xFF1B1E23),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.06)),
+        border: Border.all(color: const Color(0xFF2A2E35)),
       ),
       child: Row(
         children: [
@@ -420,18 +394,18 @@ class AdminLeadsTabBar extends StatelessWidget {
           duration: const Duration(milliseconds: 250),
           padding: EdgeInsets.symmetric(vertical: isSmall ? 10 : 12),
           decoration: BoxDecoration(
-            color: isActive
-                ? Colors.white.withOpacity(0.12)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            color: isActive ? const Color(0xFFF2CE63) : Colors.transparent,
+            borderRadius: BorderRadius.circular(11),
           ),
           child: Center(
             child: Text(
               title,
-              style: TextStyle(
-                color: isActive ? Colors.white : Colors.grey.shade400,
+              style: GoogleFonts.outfit(
+                color: isActive
+                    ? const Color(0xFF121417)
+                    : const Color(0xFF9A968F),
                 fontSize: isSmall ? 12 : 14,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),
@@ -455,27 +429,45 @@ class _DarkAdminAmaLeadsScreenState extends State<DarkAdminAmaLeadsScreen> {
     });
 
     _scroll.addListener(() {
+      if (!mounted || !_scroll.hasClients) return;
       final pixels = _scroll.position.pixels;
       final max = _scroll.position.maxScrollExtent;
       if (pixels >= max - 200) {
         if (_currentTab == 0) {
           final p = context.read<AmaLeadsProvider>();
-          if (p.hasMore && !p.isFetchingMore) p.fetchMoreAdmin();
+          if (p.hasMore && !p.isLoading && !p.isFetchingMore) {
+            p.fetchMoreAdmin();
+          }
         } else {
           final p = context.read<BillCutLeadsProvider>();
-          if (p.hasMore && !p.isFetchingMore) p.fetchMoreAdmin();
+          if (p.hasMore && !p.isLoading && !p.isFetchingMore) {
+            p.fetchMoreAdmin();
+          }
         }
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _onRefresh() async {
     _searchController.clear();
 
     if (_currentTab == 0) {
-      await context.read<AmaLeadsProvider>().fetchAdminLeads();
+      await context.read<AmaLeadsProvider>().fetchAdminLeads(
+        reset: true,
+        search: '',
+      );
     } else {
-      await context.read<BillCutLeadsProvider>().fetchAdminLeads();
+      await context.read<BillCutLeadsProvider>().fetchAdminLeads(
+        reset: true,
+        search: '',
+      );
     }
   }
 
@@ -491,32 +483,47 @@ class _DarkAdminAmaLeadsScreenState extends State<DarkAdminAmaLeadsScreen> {
       child: TextField(
         controller: _searchController,
         onChanged: onChanged,
-        style: TextStyle(color: Colors.white, fontSize: isSmall ? 13 : 15),
-        cursorColor: Colors.white70,
+        style: GoogleFonts.outfit(
+          color: const Color(0xFFECE7DF),
+          fontSize: isSmall ? 13 : 15,
+        ),
+        cursorColor: const Color(0xFFF2CE63),
         decoration: InputDecoration(
           hintText: "Search by name or phone",
-          hintStyle: TextStyle(color: Colors.grey.shade500),
-          prefixIcon: Icon(Icons.search, color: Colors.grey.shade400, size: 20),
+          hintStyle: GoogleFonts.outfit(color: const Color(0xFF9A968F)),
+          prefixIcon: const Icon(
+            Icons.search,
+            color: Color(0xFF9A968F),
+            size: 20,
+          ),
           suffixIcon: search.isNotEmpty
               ? IconButton(
-                  icon: Icon(
+                  icon: const Icon(
                     Icons.close,
-                    color: Colors.grey.shade400,
+                    color: Color(0xFF9A968F),
                     size: 18,
                   ),
                   onPressed: () {
                     _searchController.clear();
                     onClear();
-                    FocusScope.of(context).unfocus();
+                    FocusManager.instance.primaryFocus?.unfocus();
                   },
                 )
               : null,
           filled: true,
-          fillColor: const Color(0xFF1F1F1F),
+          fillColor: const Color(0xFF1B1E23),
           contentPadding: EdgeInsets.symmetric(vertical: isSmall ? 10 : 14),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
+            borderSide: const BorderSide(color: Color(0xFF2A2E35)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF2A2E35)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFF2CE63), width: 1.4),
           ),
         ),
       ),
@@ -529,21 +536,11 @@ class _DarkAdminAmaLeadsScreenState extends State<DarkAdminAmaLeadsScreen> {
     final h = MediaQuery.of(context).size.height;
 
     return Scaffold(
-      backgroundColor: Colors.transparent, // important
+      backgroundColor: const Color(0xFF121417),
       body: Stack(
         children: [
           /// 🌌 Full Screen Background
-          Container(
-            width: w,
-            height: h,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF171717), Color(0xFF171717)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
+          Container(width: w, height: h, color: const Color(0xFF121417)),
 
           /// 🧊 Foreground Content
           SafeArea(
@@ -559,10 +556,7 @@ class _DarkAdminAmaLeadsScreenState extends State<DarkAdminAmaLeadsScreen> {
                           kToolbarHeight +
                           MediaQuery.of(context).padding.top +
                           40,
-                      child: _AmaLeadsAppBar(
-                        screenWidth: w,
-                        screenHeight: h,
-                      ).build(context, 0, false),
+                      child: _AmaLeadsAppBar(screenWidth: w),
                     ),
 
                     AdminLeadsTabBar(
@@ -615,19 +609,35 @@ class _DarkAdminAmaLeadsScreenState extends State<DarkAdminAmaLeadsScreen> {
                     Expanded(
                       child: RefreshIndicator(
                         onRefresh: _onRefresh,
-                        color: Colors.white,
-                        backgroundColor: const Color(0xFF1F1F1F),
+                        color: const Color(0xFFF2CE63),
+                        backgroundColor: const Color(0xFF1B1E23),
                         child: isAma
                             ? (amaProvider.isLoading
                                   ? const Center(
-                                      child: CircularProgressIndicator(),
+                                      child: CircularProgressIndicator(
+                                        color: Color(0xFFF2CE63),
+                                      ),
                                     )
                                   : amaProvider.leads.isEmpty
-                                  ? const Center(
-                                      child: Text(
-                                        "No AMA leads found",
-                                        style: TextStyle(color: Colors.white70),
+                                  ? ListView(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 24,
+                                        vertical: 72,
                                       ),
+                                      children: [
+                                        Center(
+                                          child: Text(
+                                            amaProvider.errorMessage ??
+                                                "No AMA leads found",
+                                            textAlign: TextAlign.center,
+                                            style: GoogleFonts.outfit(
+                                              color: const Color(0xFF9A968F),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     )
                                   : ListView.builder(
                                       controller: _scroll,
@@ -650,8 +660,9 @@ class _DarkAdminAmaLeadsScreenState extends State<DarkAdminAmaLeadsScreen> {
                                               vertical: 20,
                                             ),
                                             child: Center(
-                                              child:
-                                                  CircularProgressIndicator(),
+                                              child: CircularProgressIndicator(
+                                                color: Color(0xFFF2CE63),
+                                              ),
                                             ),
                                           );
                                         }
@@ -661,14 +672,30 @@ class _DarkAdminAmaLeadsScreenState extends State<DarkAdminAmaLeadsScreen> {
                                     ))
                             : (billCutProvider.isLoading
                                   ? const Center(
-                                      child: CircularProgressIndicator(),
+                                      child: CircularProgressIndicator(
+                                        color: Color(0xFFF2CE63),
+                                      ),
                                     )
                                   : billCutProvider.leads.isEmpty
-                                  ? const Center(
-                                      child: Text(
-                                        "No BillCut leads found",
-                                        style: TextStyle(color: Colors.white70),
+                                  ? ListView(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 24,
+                                        vertical: 72,
                                       ),
+                                      children: [
+                                        Center(
+                                          child: Text(
+                                            billCutProvider.errorMessage ??
+                                                "No BillCut leads found",
+                                            textAlign: TextAlign.center,
+                                            style: GoogleFonts.outfit(
+                                              color: const Color(0xFF9A968F),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     )
                                   : ListView.builder(
                                       controller: _scroll,
@@ -694,8 +721,9 @@ class _DarkAdminAmaLeadsScreenState extends State<DarkAdminAmaLeadsScreen> {
                                               vertical: 20,
                                             ),
                                             child: Center(
-                                              child:
-                                                  CircularProgressIndicator(),
+                                              child: CircularProgressIndicator(
+                                                color: Color(0xFFF2CE63),
+                                              ),
                                             ),
                                           );
                                         }

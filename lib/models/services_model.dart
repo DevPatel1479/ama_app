@@ -1,3 +1,4 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ServiceModel {
@@ -18,14 +19,14 @@ class ServiceModel {
   });
 
   factory ServiceModel.fromDoc(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    final data = ModelParsers.asMap(doc.data()) ?? const <String, dynamic>{};
     return ServiceModel(
       id: doc.id,
-      title: data['title'] ?? '',
-      preview: data['preview'] ?? '',
-      description: data['description'] ?? '',
-      order: data['order'] ?? 0,
-      isActive: data['isActive'] ?? true,
+      title: ModelParsers.asString(data['title']),
+      preview: ModelParsers.asString(data['preview']),
+      description: ModelParsers.asString(data['description']),
+      order: ModelParsers.asInt(data['order']),
+      isActive: ModelParsers.asBool(data['isActive'], true),
     );
   }
 }

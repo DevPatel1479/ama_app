@@ -1,28 +1,34 @@
-import 'dart:convert';
 import 'package:ama_legal_solutions/api/api_service.dart';
 import 'package:ama_legal_solutions/api/endpoints.dart';
 import 'package:ama_legal_solutions/custom_messages_widgets/custom_flushbar_message.dart';
+import 'package:ama_legal_solutions/models/model_parsers.dart';
 import 'package:ama_legal_solutions/models/query_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class QueryProvider with ChangeNotifier {
-  final ApiService _apiService = ApiService();
-  String _activeStatus = 'pending'; // default
-  bool _isLoading = false;
+  final ApiService _apiService;
 
+  QueryProvider({ApiService? apiService})
+    : _apiService = apiService ?? ApiService();
+
+  bool _disposed = false;
+  String _activeStatus = 'pending';
+  bool _isLoading = false;
   bool _isFileDisputerLoading = false;
+  String? _errorMessage;
+  int _fetchRequestToken = 0;
 
   bool get isFileDisputeLoading => _isFileDisputerLoading;
+  String? get errorMessage => _errorMessage;
 
   final Map<String, int> _lastUsedLimitByStatus = {
     'pending': 10,
     'resolved': 10,
   };
-  // Single public view - this will mirror the active status cache
   List<QueryModel> _queries = [];
   String? _nextPageCursor;
 
-  // Per-status caches
   final Map<String, List<QueryModel>> _cacheByStatus = {
     'pending': [],
     'resolved': [],
@@ -33,40 +39,43 @@ class QueryProvider with ChangeNotifier {
   };
   String? _successMessage;
   String? get successMessage => _successMessage;
-  int _lastUsedLimit = 10;
 
-  bool _isFetchingMore = false; // private
+  bool _isFetchingMore = false;
   bool get isFetchingMore => _isFetchingMore;
 
   bool get isLoading => _isLoading;
   List<QueryModel> get queries => _queries;
   String? get nextPageCursor => _nextPageCursor;
 
-  // helpful getters if UI wants explicit lists
-  List<QueryModel> get pendingQueries => _cacheByStatus['pending']!;
-  List<QueryModel> get resolvedQueries => _cacheByStatus['resolved']!;
+  List<QueryModel> get pendingQueries => _cacheByStatus['pending'] ?? const [];
+  List<QueryModel> get resolvedQueries =>
+      _cacheByStatus['resolved'] ?? const [];
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
   set isFetchingMore(bool value) {
     if (_isFetchingMore == value) return;
     _isFetchingMore = value;
-    notifyListeners();
+    _safeNotify();
   }
 
   void _setLoading(bool value) {
     _isLoading = value;
-    notifyListeners();
+    _safeNotify();
   }
 
-  // Internal: set the active view (mirrors the selected status cache to public fields)
   void _setActiveViewFromCache(String status) {
     _activeStatus = status;
     final list = _cacheByStatus[status] ?? [];
     _queries = List<QueryModel>.from(list);
     _nextPageCursor = _nextCursorByStatus[status];
-    notifyListeners();
+    _safeNotify();
   }
 
-  // Set queries for a given status (replace)
   void _setQueriesForStatus(
     String status,
     List<QueryModel> newQueries, {
@@ -74,17 +83,15 @@ class QueryProvider with ChangeNotifier {
   }) {
     _cacheByStatus[status] = List<QueryModel>.from(newQueries);
     _nextCursorByStatus[status] = nextCursor;
-    // Also mirror to public view for UI that uses provider.queries
     _setActiveViewFromCache(status);
   }
 
-  // Append queries for a given status (pagination)
   void _appendQueriesForStatus(
     String status,
     List<QueryModel> newQueries, {
     String? nextCursor,
   }) {
-    final existing = _cacheByStatus[status] ?? [];
+    final existing = List<QueryModel>.from(_cacheByStatus[status] ?? []);
     final existingIds = existing.map((q) => q.id).toSet();
     final filtered = newQueries
         .where((q) => !existingIds.contains(q.id))
@@ -93,37 +100,33 @@ class QueryProvider with ChangeNotifier {
       existing.addAll(filtered);
       _cacheByStatus[status] = existing;
       _nextCursorByStatus[status] = nextCursor;
-      // If the UI currently showing this status, mirror it
       _setActiveViewFromCache(status);
     } else {
-      // still update cursor even if no new items
       _nextCursorByStatus[status] = nextCursor;
       if ((_cacheByStatus[status] ?? []).isNotEmpty) {
         _setActiveViewFromCache(status);
+      } else {
+        _safeNotify();
       }
     }
   }
 
-  // Merge lists helper (keeps unique by id and sorts by submittedAt desc)
   List<QueryModel> _mergeQueryLists(
     List<QueryModel> oldList,
     List<QueryModel> newList,
   ) {
     final Map<String, QueryModel> mergedMap = {};
-
     for (final q in oldList) {
       mergedMap[q.id] = q;
     }
     for (final q in newList) {
       mergedMap[q.id] = q;
     }
-
     final merged = mergedMap.values.toList();
     merged.sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
     return merged;
   }
 
-  // Raise a new query (unchanged)
   Future<bool> raiseQuery({
     required BuildContext context,
     required String role,
@@ -132,88 +135,134 @@ class QueryProvider with ChangeNotifier {
     required String queryText,
     bool? fileDispute,
     String? selectedService,
+    String? customSuccessMessage,
+    bool showSuccessToast = true,
   }) async {
+    if (_isLoading || _isFileDisputerLoading) return false;
     _setLoading(true);
     try {
-      if (fileDispute != null && fileDispute == true) {
-        final userId = "${role}_$phone";
+      if (fileDispute == true) {
+        final userId = '${role}_$phone';
 
         _isFileDisputerLoading = true;
         _successMessage = null;
-        notifyListeners();
+        _safeNotify();
 
         final response = await _apiService.post(Endpoints.fileDispute, {
-          "user_id": userId,
-          "selected_service": selectedService,
-          "query": queryText,
-          "name": name,
+          'user_id': userId,
+          'selected_service': selectedService,
+          'query': queryText.trim(),
+          'name': name,
         });
-        final data = jsonDecode(response.body);
-        if (response.statusCode == 200) {
+        final data = ApiService.tryDecodeJsonMap(response.body);
+        if (ApiService.isSuccessStatus(response.statusCode)) {
           _isFileDisputerLoading = false;
-          _successMessage = data["message"];
-          notifyListeners();
-          showCustomMessage(context, data['message'], false);
+          _successMessage =
+              customSuccessMessage ??
+              ModelParsers.asNullableString(data?['message']) ??
+              'Request submitted successfully';
+          _safeNotify();
+          if (showSuccessToast && context.mounted) {
+            showCustomMessage(context, _successMessage!, false);
+          }
           return true;
         } else {
           _isFileDisputerLoading = false;
           _successMessage = null;
-          notifyListeners();
-          showCustomMessage(
-            context,
-            data['message'] ?? 'Failed to file dispute',
-            true,
-          );
+          _safeNotify();
+          if (context.mounted) {
+            showCustomMessage(
+              context,
+              ApiService.extractErrorMessage(
+                response,
+                fallback: 'Failed to submit request',
+              ),
+              true,
+            );
+          }
           return false;
         }
       } else {
         final response = await _apiService.post(Endpoints.raiseUserQuery, {
           'role': role,
           'phone': phone,
-          "name": name,
-          'query': queryText,
+          'name': name,
+          'query': queryText.trim(),
         });
 
-        final data = jsonDecode(response.body);
+        final data = ApiService.tryDecodeJsonMap(response.body);
 
-        if (response.statusCode == 201 && data['success'] == true) {
-          final allocAdv = data['data']['alloc_adv'] ?? "N/A";
-          final allocAdvSecondary =
-              data['data']['alloc_adv_secondary'] ?? "N/A";
+        if (ApiService.isSuccessStatus(response.statusCode) &&
+            data?['success'] == true) {
+          final payloadMap = ModelParsers.asMap(data?['data']);
+          final allocAdv = ModelParsers.asString(
+            payloadMap?['alloc_adv'],
+            'N/A',
+          );
+          final allocAdvSecondary = ModelParsers.asString(
+            payloadMap?['alloc_adv_secondary'],
+            'N/A',
+          );
 
-          final nTitle = "Client Query";
-          final queryPreview = queryText.split(" ").take(3).join(" ") + "...";
+          final queryPreview =
+              '${queryText.trim().split(RegExp(r'\s+')).take(3).join(' ')}...';
           final nBody =
-              "$queryPreview\n\n"
-              "Primary Advocate: $allocAdv\n"
-              "Secondary Advocate: $allocAdvSecondary";
+              '$queryPreview\n\n'
+              'Primary Advocate: $allocAdv\n'
+              'Secondary Advocate: $allocAdvSecondary';
 
-          await _apiService.post(Endpoints.sendNotificationToAllAdvocates, {
-            "user_id": "${role}_${phone}",
-            "n_title": nTitle,
-            "n_body": nBody,
-          });
+          // Best-effort notification to advocates; must NOT fail an already
+          // persisted query submission.
+          try {
+            await _apiService.post(Endpoints.sendNotificationToAllAdvocates, {
+              'user_id': '${role}_$phone',
+              'n_title': 'Client Query',
+              'n_body': nBody,
+            });
+          } catch (e) {
+            if (kDebugMode) {
+              debugPrint('Advocate notify warning: $e');
+            }
+          }
 
-          // showCustomMessage(context, data['message'], false);
+          if (customSuccessMessage != null &&
+              showSuccessToast &&
+              context.mounted) {
+            showCustomMessage(context, customSuccessMessage, false);
+          }
           return true;
         } else {
-          showCustomMessage(
-            context,
-            data['message'] ?? 'Failed to submit query',
-            true,
-          );
+          if (context.mounted) {
+            showCustomMessage(
+              context,
+              ApiService.extractErrorMessage(
+                response,
+                fallback: 'Failed to submit query',
+              ),
+              true,
+            );
+          }
           return false;
         }
       }
     } catch (e) {
-      showCustomMessage(context, 'Something went wrong: $e', true);
+      if (context.mounted) {
+        showCustomMessage(
+          context,
+          ApiService.friendlyError(
+            e,
+            fallback: 'Could not submit your request. Please try again.',
+          ),
+          true,
+        );
+      }
       return false;
     } finally {
+      _isFileDisputerLoading = false;
       _setLoading(false);
     }
   }
 
-  // Fetch single page and parse results (pass status through)
   Future<Map<String, dynamic>> _fetchPageFromApi({
     required String role,
     required String phone,
@@ -221,38 +270,39 @@ class QueryProvider with ChangeNotifier {
     String? lastDocId,
     String? status,
   }) async {
-    String url = "";
-    if (role == "admin" || role == "advocate") {
-      url = "${Endpoints.getUserQuery}?limit=$limit";
-    } else {
-      url = "${Endpoints.getUserQuery}?role=$role&phone=$phone&limit=$limit";
-    }
+    final normalizedRole = role.trim().toLowerCase();
+    final params = <String, String>{
+      'limit': limit.toString(),
+      if (normalizedRole != 'admin' && normalizedRole != 'advocate') ...{
+        'role': role,
+        'phone': phone,
+      },
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (lastDocId != null && lastDocId.isNotEmpty)
+        'lastSubmittedAt': lastDocId,
+    };
 
-    if (status != null && status.isNotEmpty) {
-      url += "&status=$status";
-    }
-
-    if (lastDocId != null && lastDocId.isNotEmpty) {
-      url += "&lastSubmittedAt=$lastDocId";
-    }
-
+    final url =
+        '${Endpoints.getUserQuery}?${Uri(queryParameters: params).query}';
     final response = await _apiService.get(url);
-    final data = jsonDecode(response.body);
+    final data = ApiService.tryDecodeJsonMap(response.body);
 
     final List<QueryModel> pageQueries = [];
     String? nextCursor;
+    final bool ok =
+        ApiService.isSuccessStatus(response.statusCode) &&
+        data?['success'] == true;
 
-    if (response.statusCode == 200 && data['success'] == true) {
-      final List rawQueries = data['queries'] as List<dynamic>;
+    if (ok && data != null) {
+      final rawQueries = ModelParsers.asMapList(data['queries']);
       for (final item in rawQueries) {
         try {
-          final Map<String, dynamic> map = Map<String, dynamic>.from(
-            item as Map,
-          );
+          final map = Map<String, dynamic>.from(item);
           final rawQueryId = (map['queryId'] ?? map['id'] ?? '').toString();
           map['queryId'] = rawQueryId;
           map['id'] = (map['id'] ?? rawQueryId).toString();
-          map['alloc_adv'] = (map['alloc_adv'] ?? "").toString();
+          map['alloc_adv'] = (map['alloc_adv'] ?? '').toString();
+
           final dynamic submittedRaw =
               map['submitted_at'] ?? map['submittedAt'];
           if (submittedRaw is int) {
@@ -261,9 +311,7 @@ class QueryProvider with ChangeNotifier {
             map['submitted_at'] = int.tryParse(submittedRaw) ?? 0;
           } else if (submittedRaw is Map &&
               submittedRaw.containsKey('_seconds')) {
-            map['submitted_at'] = (submittedRaw['_seconds'] is int)
-                ? submittedRaw['_seconds']
-                : int.tryParse(submittedRaw['_seconds'].toString()) ?? 0;
+            map['submitted_at'] = ModelParsers.asInt(submittedRaw['_seconds']);
           } else {
             map['submitted_at'] = 0;
           }
@@ -274,42 +322,50 @@ class QueryProvider with ChangeNotifier {
             map['parentDocId'] = map['parentDocId']?.toString();
           }
           if (map.containsKey('path')) map['path'] = map['path']?.toString();
-          if (map.containsKey('remarks'))
+          if (map.containsKey('remarks')) {
             map['remarks'] = map['remarks']?.toString();
+          }
 
-          if (map.containsKey('resolved_by') && map['resolved_by'] is Map) {
-            final resolved = Map<String, dynamic>.from(map['resolved_by']);
-            if (resolved.containsKey('phone'))
+          if (map['resolved_by'] is Map) {
+            final resolved = Map<String, dynamic>.from(
+              map['resolved_by'] as Map,
+            );
+            if (resolved.containsKey('phone')) {
               resolved['phone'] = resolved['phone']?.toString();
-            if (resolved.containsKey('role'))
+            }
+            if (resolved.containsKey('role')) {
               resolved['role'] = resolved['role']?.toString();
-            if (resolved.containsKey('name'))
+            }
+            if (resolved.containsKey('name')) {
               resolved['name'] = resolved['name']?.toString();
+            }
             map['resolved_by'] = resolved;
           }
 
-          final model = QueryModel.fromJson(map);
-
-          pageQueries.add(model);
+          pageQueries.add(QueryModel.fromJson(map));
         } catch (e) {
-          debugPrint("⚠️ Failed to parse one query item: $e");
+          if (kDebugMode) {
+            debugPrint('Failed to parse one query item: $e');
+          }
         }
       }
 
-      final dynamic rawCursor = data['nextPageCursor'];
-      nextCursor = rawCursor == null ? null : rawCursor.toString();
-    } else {
-      debugPrint("❌ Error fetching page: ${data['message']}");
+      nextCursor = ModelParsers.asNullableString(data['nextPageCursor']);
     }
 
     return {
       'queries': pageQueries,
       'nextCursor': nextCursor,
-      'success': response.statusCode == 200 && data['success'] == true,
+      'success': ok,
+      'error': ok
+          ? null
+          : ApiService.extractErrorMessage(
+              response,
+              fallback: 'Failed to load queries.',
+            ),
     };
   }
 
-  // Main fetch function (now always passes status to API and stores per-status)
   Future<void> fetchQueries({
     required BuildContext context,
     required String role,
@@ -318,27 +374,30 @@ class QueryProvider with ChangeNotifier {
     String? lastDocId,
     bool append = false,
     bool reset = false,
-    String? status, // must pass 'pending' or 'resolved' from UI
+    String? status,
+    bool silent = false,
   }) async {
-    if (!append) _setLoading(true);
+    final int requestToken = ++_fetchRequestToken;
     final effectiveStatus = (status == null || status.isEmpty)
         ? 'pending'
         : status;
     _lastUsedLimitByStatus[effectiveStatus] = limit;
+    _errorMessage = null;
 
-    // guard: if status not provided default to 'pending' (you can change this)
+    if (!append) _setLoading(true);
 
     try {
-      // If reset and we already have items for that status, re-fetch enough pages to cover them
       if (reset && (_cacheByStatus[effectiveStatus]?.isNotEmpty ?? false)) {
-        // Re-fetch the first N pages using remembered limit, no merging with old cache
         final storedLimit = _lastUsedLimitByStatus[effectiveStatus] ?? limit;
         final pagesNeeded =
-            (_cacheByStatus[effectiveStatus]!.length / storedLimit).ceil();
+            ((_cacheByStatus[effectiveStatus]?.length ?? 0) / storedLimit)
+                .ceil()
+                .clamp(1, 5);
 
         String? cursor;
-        List<QueryModel> accumulated = [];
+        final List<QueryModel> accumulated = [];
         String? finalNextCursor;
+        bool anySucceeded = false;
 
         for (int i = 0; i < pagesNeeded; i++) {
           final result = await _fetchPageFromApi(
@@ -348,23 +407,28 @@ class QueryProvider with ChangeNotifier {
             lastDocId: cursor,
             status: effectiveStatus,
           );
-          if (result['success'] != true) break;
+          if (requestToken != _fetchRequestToken) return;
+          if (result['success'] != true) {
+            _errorMessage = result['error'] as String?;
+            break;
+          }
+          anySucceeded = true;
 
-          final pageItems = (result['queries'] as List<QueryModel>);
+          final pageItems = result['queries'] as List<QueryModel>;
           accumulated.addAll(pageItems);
           finalNextCursor = result['nextCursor'] as String?;
           cursor = finalNextCursor;
-          if (cursor == null) break;
+          if (cursor == null || cursor.isEmpty) break;
         }
 
-        // ✅ Instead of merging, replace — removes stale (wrong-status) items
-        _setQueriesForStatus(
-          effectiveStatus,
-          accumulated,
-          nextCursor: finalNextCursor,
-        );
+        if (anySucceeded) {
+          _setQueriesForStatus(
+            effectiveStatus,
+            accumulated,
+            nextCursor: finalNextCursor,
+          );
+        }
       } else {
-        // single-page (append or replace)
         final result = await _fetchPageFromApi(
           role: role,
           phone: phone,
@@ -372,15 +436,15 @@ class QueryProvider with ChangeNotifier {
           lastDocId: lastDocId,
           status: effectiveStatus,
         );
+        if (requestToken != _fetchRequestToken) return;
 
         if (result['success'] == true) {
           final fetchedQueries = result['queries'] as List<QueryModel>;
           final nextCursorStr = result['nextCursor'] as String?;
 
           if (reset) {
-            // merge into current cache for this status
             final merged = _mergeQueryLists(
-              _cacheByStatus[effectiveStatus]!,
+              _cacheByStatus[effectiveStatus] ?? const [],
               fetchedQueries,
             );
             _setQueriesForStatus(
@@ -402,67 +466,70 @@ class QueryProvider with ChangeNotifier {
             );
           }
         } else {
-          debugPrint("❌ Error fetching queries (single-page) ");
+          _errorMessage = result['error'] as String?;
         }
       }
     } catch (e) {
-      debugPrint("Error fetching queries: $e");
-      showCustomMessage(context, 'Something went wrong: $e', true);
+      if (requestToken != _fetchRequestToken) return;
+      final msg = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to load queries.',
+      );
+      _errorMessage = msg;
+      if (!silent && context.mounted) {
+        showCustomMessage(context, msg, true);
+      }
     } finally {
-      if (!append) _setLoading(false);
+      if (requestToken == _fetchRequestToken && !append) {
+        _setLoading(false);
+      } else {
+        _safeNotify();
+      }
     }
   }
 
-  // Optional helper: clear caches (useful when logging out or switching user)
   void clearAllCaches({String activeStatus = 'pending'}) {
+    _fetchRequestToken++;
     _cacheByStatus['pending'] = [];
     _cacheByStatus['resolved'] = [];
-
     _nextCursorByStatus['pending'] = null;
     _nextCursorByStatus['resolved'] = null;
-
-    // Mirror active view as empty so UI updates immediately
     _activeStatus = activeStatus;
     _queries = [];
     _nextPageCursor = null;
-
-    // Reset flags that could block fetching
+    _errorMessage = null;
+    _successMessage = null;
     _isFetchingMore = false;
     _isLoading = false;
-
-    notifyListeners();
+    _isFileDisputerLoading = false;
+    _safeNotify();
   }
 
-  // Upsert a full QueryModel into the cache for its status and remove from other
   void upsertQueryInCache(QueryModel q) {
-    final status = (q.status ?? 'pending');
+    final status = q.status.isEmpty ? 'pending' : q.status;
     final other = status == 'pending' ? 'resolved' : 'pending';
 
-    // Remove from other cache (if present)
     _cacheByStatus[other] = (_cacheByStatus[other] ?? [])
         .where((x) => x.id != q.id)
         .toList();
 
-    final list = _cacheByStatus[status] ?? [];
+    final list = List<QueryModel>.from(_cacheByStatus[status] ?? []);
     final idx = list.indexWhere((x) => x.id == q.id);
     if (idx >= 0) {
       list[idx] = q;
     } else {
-      list.insert(0, q); // insert newest-first
+      list.insert(0, q);
     }
     _cacheByStatus[status] = list;
 
-    // if UI currently showing this status, mirror it; otherwise just keep cache
     if (_activeStatus == status) {
       _setActiveViewFromCache(status);
     } else {
-      notifyListeners();
+      _safeNotify();
     }
   }
 
-  // Remove by id from all caches
   void removeQueryById(String id) {
-    print("removing query with id $id");
     var changed = false;
     _cacheByStatus.forEach((k, list) {
       final before = list.length;
@@ -471,24 +538,26 @@ class QueryProvider with ChangeNotifier {
       _cacheByStatus[k] = list;
     });
     if (changed) {
-      // mirror current active cache so UI updates
       _setActiveViewFromCache(_activeStatus);
     }
   }
 
-  // Move an item locally to a new status (optimistic update)
   void moveQueryToStatusLocally(
     String id,
     String newStatus,
     QueryModel? updatedModel,
   ) {
-    // Remove from both caches then add to newStatus cache
     removeQueryById(id);
     if (updatedModel != null) {
       upsertQueryInCache(updatedModel);
     } else {
-      // if no model provided, just mirror active cache (server will provide data)
       _setActiveViewFromCache(_activeStatus);
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

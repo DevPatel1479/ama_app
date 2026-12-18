@@ -1,3 +1,5 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class WeeklyClientCountModel {
   final bool success;
   final TotalClientsByWeek totalClientsByWeek;
@@ -9,9 +11,9 @@ class WeeklyClientCountModel {
 
   factory WeeklyClientCountModel.fromJson(Map<String, dynamic> json) {
     return WeeklyClientCountModel(
-      success: json['success'] ?? false,
+      success: ModelParsers.asBool(json['success']),
       totalClientsByWeek: TotalClientsByWeek.fromJson(
-        json['total_clients_by_week'] ?? {},
+        ModelParsers.asMap(json['total_clients_by_week']) ?? const {},
       ),
     );
   }
@@ -32,10 +34,10 @@ class TotalClientsByWeek {
 
   factory TotalClientsByWeek.fromJson(Map<String, dynamic> json) {
     return TotalClientsByWeek(
-      firstWeek: json['first_week'] ?? 0,
-      secondWeek: json['second_week'] ?? 0,
-      thirdWeek: json['third_week'] ?? 0,
-      fourthWeek: json['fourth_week'] ?? 0,
+      firstWeek: ModelParsers.asInt(json['first_week']),
+      secondWeek: ModelParsers.asInt(json['second_week']),
+      thirdWeek: ModelParsers.asInt(json['third_week']),
+      fourthWeek: ModelParsers.asInt(json['fourth_week']),
     );
   }
 

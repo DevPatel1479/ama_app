@@ -1,5 +1,7 @@
+import 'package:ama_legal_solutions/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:google_fonts/google_fonts.dart';
 
 class DarkTermsAndConditions extends StatelessWidget {
   const DarkTermsAndConditions({super.key});
@@ -93,7 +95,7 @@ Your privacy and data security are our top priorities.
 We collect and process personal information such as your name, email, phone number, state, and profile picture only to provide our services.
 All data is encrypted and transmitted securely over HTTPS and stored on secured servers.
 
-For detailed information, please review our https://sites.google.com/view/ama-legal-solutions/home(included separately in the app and store listing).
+For detailed information, please review our Privacy Policy at https://sites.google.com/view/ama-legal-solutions/home (also included separately in the app and store listing).
 
 10. Push Notifications
 We may send you notifications through Firebase Cloud Messaging (FCM) regarding:
@@ -108,7 +110,7 @@ You may disable notifications anytime via your device settings.
 
 11. Account Termination and Data Deletion
 You may request deletion of your account and all related data at any time by contacting us:
-📞 +91 8700343611
+📞 +91 9289622596
 📧 notify@amalegalsolutions.com
 🏢 2493AP, Block G, Sushant Lok 2, Sector 57, Gurugram, Haryana 122001
 
@@ -136,7 +138,7 @@ The updated version will be available within the app, and continued use of the a
 15. Contact Information
 For questions, feedback, or concerns about these Terms, please contact us at:
 
-📞 +91 8700343611
+📞 +91 9289622596
 📧 notify@amalegalsolutions.com
 🏢 2493AP, Block G, Sushant Lok 2, Sector 57, Gurugram, Haryana 122001
 
@@ -146,17 +148,31 @@ By using the Ama Legal Solutions app, you acknowledge that you have read, unders
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF121417),
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        title: const Text(
+        backgroundColor: const Color(0xFF121417),
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Color(0xFF121417),
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: const Color(0xFF292D34)),
+        ),
+        title: Text(
           'Terms & Conditions',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+          style: GoogleFonts.outfit(
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFFECE7DF),
+          ),
         ),
         centerTitle: true,
         leading: IconButton(
-          onPressed: () => context.pop(),
-          icon: Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => AppNavigation.goBack(context),
+          icon: const Icon(Icons.arrow_back, color: Color(0xFFECE7DF)),
         ),
       ),
       body: SafeArea(
@@ -165,10 +181,10 @@ By using the Ama Legal Solutions app, you acknowledge that you have read, unders
           child: SingleChildScrollView(
             child: SelectableText(
               termsText,
-              style: const TextStyle(
-                color: Colors.white,
+              style: GoogleFonts.outfit(
+                color: const Color(0xFFB9B4AC),
                 fontSize: 15,
-                height: 1.5,
+                height: 1.55,
               ),
             ),
           ),

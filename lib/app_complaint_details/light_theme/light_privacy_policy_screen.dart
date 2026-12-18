@@ -1,6 +1,6 @@
+import 'package:ama_legal_solutions/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 
 class LightPrivacyPolicyScreen extends StatelessWidget {
   const LightPrivacyPolicyScreen({super.key});
@@ -9,27 +9,31 @@ class LightPrivacyPolicyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
+      backgroundColor: const Color(0xFFFBF7EE),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFD29F2A),
+        backgroundColor: const Color(0xFFFBF7EE),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-
-        // ONLY this — no outer AnnotatedRegion!
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: const Color(0xFFEAE0CD)),
+        ),
         systemOverlayStyle: const SystemUiOverlayStyle(
-          statusBarColor: Color(0xFFD29F2A),
+          statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
         ),
-
         leading: IconButton(
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          onPressed: () => AppNavigation.goBack(context),
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF2D2319)),
         ),
-
         centerTitle: true,
         title: const Text(
           'Privacy Policy',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF2D2319),
+          ),
         ),
       ),
 
@@ -185,7 +189,7 @@ class LightPrivacyPolicyScreen extends StatelessWidget {
                 "As a user of Ama Legal Solutions, you are entitled to certain rights regarding your personal information, in accordance with applicable laws such as the GDPR, CCPA, and India’s DPDP Act, 2023.\n\n"
                 "You have the right to:\n"
                 "• Access Your Data :  Request access to the personal data we hold about you.\n• Request Deletion : Ask for your account and personal data to be deleted permanently.\n• Request Data Portability : Request a copy of your personal data in a commonly used, machine-readable format.\n\n"
-                "To exercise any of these rights or to make inquiries about your data, please contact us at notify@amalegalsolutions.com.We will review and respond to your request in accordance with applicable data protection laws.",
+                "To exercise any of these rights or to make inquiries about your data, please contact us at notify@amalegalsolutions.com. We will review and respond to your request in accordance with applicable data protection laws.",
                 style: TextStyle(height: 1.5, color: Colors.black),
               ),
 
@@ -206,7 +210,7 @@ class LightPrivacyPolicyScreen extends StatelessWidget {
               _sectionTitle("14. Account and Data Deletion Policy"),
               const Text(
                 "If you wish to delete your account and all personal data, please contact us at:\n\n"
-                "📞 Phone: +91 8700343611\n"
+                "📞 Phone: +91 9289622596\n"
                 "📧 Email: notify@amalegalsolutions.com\n"
                 "🏢 Address: 2493AP, Block G, Sushant Lok 2, Sector 57, Gurugram, Haryana 122001\n\n"
                 "Once your request is verified, your data will be permanently deleted within 48 hours.",
@@ -225,7 +229,7 @@ class LightPrivacyPolicyScreen extends StatelessWidget {
               _sectionTitle("16. Contact Us"),
               const Text(
                 "If you have questions, concerns, or complaints about this Privacy Policy or data handling, please reach us at:\n\n"
-                "📞 Phone: +91 8700343611\n"
+                "📞 Phone: +91 9289622596\n"
                 "📧 Email: notify@amalegalsolutions.com\n"
                 "🏢 Address: 2493AP, Block G, Sushant Lok 2, Sector 57, Gurugram, Haryana 122001\n\n"
                 "By using the Ama Legal Solutions app, you acknowledge that you have read, understood, and agree to the terms of this Privacy Policy.",

@@ -1,5 +1,7 @@
+import 'package:ama_legal_solutions/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:google_fonts/google_fonts.dart';
 
 class DarkDeleteAccountScreen extends StatelessWidget {
   const DarkDeleteAccountScreen({super.key});
@@ -18,7 +20,7 @@ If you wish to delete your account and associated information, you can request a
 To delete your account, please contact us using one of the following methods:
 
 📧 Email: notify@amalegalsolutions.com
-📞 Phone: +91 8700343611
+📞 Phone: +91 9289622596
 🏢 Address: 2493AP, Block G, Sushant Lok 2, Sector 57, Gurugram, Haryana 122001
 
 Please include the following details in your request:
@@ -59,7 +61,7 @@ If you wish to use Ama Legal Solutions again, you will need to create a new acco
 If you have any questions or need help during the deletion process, please reach out to our support team at:
 
 📧 notify@amalegalsolutions.com
-📞 +91 8700343611
+📞 +91 9289622596
 
 By submitting a deletion request, you acknowledge that your account and associated data will be permanently erased in accordance with this Delete Account Policy.
 ''';
@@ -67,16 +69,31 @@ By submitting a deletion request, you acknowledge that your account and associat
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF121417),
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        title: const Text(
-          'Delete Account Policy',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        backgroundColor: const Color(0xFF121417),
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Color(0xFF121417),
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
         ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: const Color(0xFF292D34)),
+        ),
+        title: Text(
+          'Delete Account Policy',
+          style: GoogleFonts.outfit(
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFFECE7DF),
+          ),
+        ),
+        centerTitle: true,
         leading: IconButton(
-          onPressed: () => context.pop(),
-          icon: Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => AppNavigation.goBack(context),
+          icon: const Icon(Icons.arrow_back, color: Color(0xFFECE7DF)),
         ),
       ),
       body: SafeArea(
@@ -85,10 +102,10 @@ By submitting a deletion request, you acknowledge that your account and associat
           child: SingleChildScrollView(
             child: SelectableText(
               policyText,
-              style: const TextStyle(
-                color: Colors.white,
+              style: GoogleFonts.outfit(
+                color: const Color(0xFFB9B4AC),
                 fontSize: 15,
-                height: 1.5,
+                height: 1.55,
               ),
             ),
           ),

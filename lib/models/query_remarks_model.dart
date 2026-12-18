@@ -1,3 +1,5 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class QueryRemarksResponse {
   final bool success;
   final String message;
@@ -10,10 +12,11 @@ class QueryRemarksResponse {
   });
 
   factory QueryRemarksResponse.fromJson(Map<String, dynamic> json) {
+    final dataMap = ModelParsers.asMap(json['data']);
     return QueryRemarksResponse(
-      success: json["success"] ?? false,
-      message: json["message"] ?? "",
-      data: json["data"] != null ? Data.fromJson(json["data"]) : null,
+      success: ModelParsers.asBool(json['success']),
+      message: ModelParsers.asString(json['message']),
+      data: dataMap != null ? Data.fromJson(dataMap) : null,
     );
   }
 }
@@ -31,9 +34,9 @@ class Data {
 
   factory Data.fromJson(Map<String, dynamic> json) {
     return Data(
-      queryId: json["queryId"] ?? "",
-      parentDocId: json["parentDocId"] ?? "",
-      remarks: json["remarks"] ?? "",
+      queryId: ModelParsers.asString(json['queryId']),
+      parentDocId: ModelParsers.asString(json['parentDocId']),
+      remarks: ModelParsers.asString(json['remarks']),
     );
   }
 }

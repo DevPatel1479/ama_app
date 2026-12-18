@@ -1,3 +1,5 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class UserCompleteInfoModel {
   final String email;
   final List<DocumentModel> documents;
@@ -73,61 +75,51 @@ class UserCompleteInfoModel {
 
   factory UserCompleteInfoModel.fromJson(Map<String, dynamic> json) {
     return UserCompleteInfoModel(
-      email: json["email"] ?? "",
-      documents:
-          (json["documents"] as List<dynamic>?)
-              ?.map((doc) => DocumentModel.fromJson(doc))
-              .toList() ??
-          [],
-      monthlyFees: json["monthlyFees"] ?? "",
-      leadId: json["leadId"] ?? "",
-      banks:
-          (json["banks"] as List<dynamic>?)
-              ?.map((bank) => BankModel.fromJson(bank))
-              .toList() ??
-          [],
-      tenure: json["tenure"] ?? "",
-      dob: json["dob"] ?? "",
-      phone: json["phone"] ?? "",
-      name: json["name"] ?? "",
-      city: json["city"] ?? "",
-      panNumber: json["panNumber"] ?? "",
-      aadharNumber: json["aadharNumber"] ?? "",
-      occupation: json["occupation"] ?? "",
-      status: json["status"] ?? "",
+      email: ModelParsers.asString(json['email']),
+      documents: ModelParsers.asMapList(
+        json['documents'],
+      ).map(DocumentModel.fromJson).toList(),
+      monthlyFees: ModelParsers.asString(json['monthlyFees']),
+      leadId: ModelParsers.asString(json['leadId']),
+      banks: ModelParsers.asMapList(
+        json['banks'],
+      ).map(BankModel.fromJson).toList(),
+      tenure: ModelParsers.asString(json['tenure']),
+      dob: ModelParsers.asString(json['dob']),
+      phone: ModelParsers.asString(json['phone']),
+      name: ModelParsers.asString(json['name']),
+      city: ModelParsers.asString(json['city']),
+      panNumber: ModelParsers.asString(json['panNumber']),
+      aadharNumber: ModelParsers.asString(json['aadharNumber']),
+      occupation: ModelParsers.asString(json['occupation']),
+      status: ModelParsers.asString(json['status']),
 
       // Extra fields
-      allocAdv: json["alloc_adv"],
-      allocAdvAt: json["alloc_adv_at"],
-      allocAdvSecondary: json["alloc_adv_secondary"],
-      allocAdvSecondaryAt: json["alloc_adv_secondary_at"],
-      monthlyIncome: json["monthlyIncome"],
-      advocatePhoneNumber: json["advocate_phonenumber"],
-      personalLoanDues: json["personalLoanDues"],
-      assignedTo: json["assignedTo"],
-      startDate: json["startDate"],
-      advStatus: json["adv_status"],
-      creditCardDues: json["creditCardDues"],
-      sourceDatabase: json["source_database"],
-      requestLetter: json["request_letter"],
-      convertedFromLead: json["convertedFromLead"],
-      sentAgreement: json["sentAgreement"],
-      lastUpdated: json["lastUpdated"],
-      convertedAt: json["convertedAt"],
-      lastModified: json["lastModified"],
-      remarks: json["remarks"],
+      allocAdv: ModelParsers.asNullableString(json['alloc_adv']),
+      allocAdvAt: ModelParsers.asMap(json['alloc_adv_at']),
+      allocAdvSecondary: ModelParsers.asNullableString(
+        json['alloc_adv_secondary'],
+      ),
+      allocAdvSecondaryAt: ModelParsers.asMap(json['alloc_adv_secondary_at']),
+      monthlyIncome: ModelParsers.asNullableString(json['monthlyIncome']),
+      advocatePhoneNumber: ModelParsers.asNullableString(
+        json['advocate_phonenumber'],
+      ),
+      personalLoanDues: ModelParsers.asNullableString(json['personalLoanDues']),
+      assignedTo: ModelParsers.asNullableString(json['assignedTo']),
+      startDate: ModelParsers.asNullableString(json['startDate']),
+      advStatus: ModelParsers.asNullableString(json['adv_status']),
+      creditCardDues: ModelParsers.asNullableString(json['creditCardDues']),
+      sourceDatabase: ModelParsers.asNullableString(json['source_database']),
+      requestLetter: ModelParsers.asNullableBool(json['request_letter']),
+      convertedFromLead: ModelParsers.asNullableBool(json['convertedFromLead']),
+      sentAgreement: ModelParsers.asNullableBool(json['sentAgreement']),
+      lastUpdated: ModelParsers.asMap(json['lastUpdated']),
+      convertedAt: ModelParsers.asMap(json['convertedAt']),
+      lastModified: ModelParsers.asMap(json['lastModified']),
+      remarks: ModelParsers.asNullableString(json['remarks']),
     );
   }
-}
-
-bool _parseBool(dynamic value) {
-  if (value is bool) return value;
-  if (value is int) return value == 1;
-  if (value is String) {
-    final v = value.toLowerCase().trim();
-    return v == 'true' || v == '1' || v == 'yes';
-  }
-  return false;
 }
 
 /// Bank Model
@@ -149,12 +141,12 @@ class BankModel {
 
   factory BankModel.fromJson(Map<String, dynamic> json) {
     return BankModel(
-      bankName: json["bankName"] ?? "",
-      loanAmount: json["loanAmount"] ?? "",
-      id: json["id"] ?? "",
-      accountNumber: json["accountNumber"] ?? "",
-      loanType: json["loanType"] ?? "",
-      settled: _parseBool(json["settled"]),
+      bankName: ModelParsers.asString(json['bankName']),
+      loanAmount: ModelParsers.asString(json['loanAmount']),
+      id: ModelParsers.asString(json['id']),
+      accountNumber: ModelParsers.asString(json['accountNumber']),
+      loanType: ModelParsers.asString(json['loanType']),
+      settled: ModelParsers.asBool(json['settled']),
     );
   }
 }
@@ -181,13 +173,13 @@ class DocumentModel {
 
   factory DocumentModel.fromJson(Map<String, dynamic> json) {
     return DocumentModel(
-      name: json["name"] ?? "",
-      htmlUrl: json["htmlUrl"] ?? "",
-      accountType: json["accountType"] ?? "",
-      bankName: json["bankName"] ?? "",
-      createdAt: json["createdAt"] ?? "",
-      url: json["url"] ?? "",
-      type: json["type"] ?? "",
+      name: ModelParsers.asString(json['name']),
+      htmlUrl: ModelParsers.asString(json['htmlUrl']),
+      accountType: ModelParsers.asString(json['accountType']),
+      bankName: ModelParsers.asString(json['bankName']),
+      createdAt: ModelParsers.asString(json['createdAt']),
+      url: ModelParsers.asString(json['url']),
+      type: ModelParsers.asString(json['type']),
     );
   }
 }

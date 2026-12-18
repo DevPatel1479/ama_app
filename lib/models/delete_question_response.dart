@@ -1,3 +1,5 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class DeleteQuestionResponse {
   final bool success;
   final String message;
@@ -11,9 +13,9 @@ class DeleteQuestionResponse {
 
   factory DeleteQuestionResponse.fromJson(Map<String, dynamic> json) {
     return DeleteQuestionResponse(
-      success: json['success'] ?? false,
-      message: json['message'] ?? '',
-      questionId: json['questionId'],
+      success: ModelParsers.asBool(json['success']),
+      message: ModelParsers.asString(json['message']),
+      questionId: ModelParsers.asNullableString(json['questionId']),
     );
   }
 }

@@ -1,19 +1,21 @@
-import 'dart:convert';
+import 'package:ama_legal_solutions/api/api_service.dart';
 import 'package:ama_legal_solutions/api/endpoints.dart';
 import 'package:ama_legal_solutions/custom_messages_widgets/custom_flushbar_message.dart';
 import 'package:ama_legal_solutions/models/comments_model.dart';
-
+import 'package:ama_legal_solutions/models/model_parsers.dart';
 import 'package:flutter/material.dart';
-
-import 'package:ama_legal_solutions/api/api_service.dart';
 
 class CommentProvider extends ChangeNotifier {
   final ApiService apiService;
+  bool _disposed = false;
   bool _isSending = false;
   bool get isSending => _isSending;
+  int _fetchRequestToken = 0;
+
   CommentProvider({required this.apiService});
+
   TextEditingController commentController = TextEditingController();
-  List<Comment> _comments = [];
+  final List<Comment> _comments = [];
   List<Comment> get comments => _comments;
 
   bool _isLoading = false;
@@ -23,69 +25,96 @@ class CommentProvider extends ChangeNotifier {
   bool get hasMore => _hasMore;
 
   String? _lastVisible;
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
 
   int _commentsCount = 0;
   int get commentsCount => _commentsCount;
 
-  void clearExistingComments() {
-    comments.clear();
-    notifyListeners();
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
   }
 
-  /// Fetch comments for a question (supports pagination)
+  void clearExistingComments() {
+    _comments.clear();
+    _lastVisible = null;
+    _hasMore = true;
+    _errorMessage = null;
+    _safeNotify();
+  }
+
+  /// Fetch comments for a question (supports pagination & safe question switching)
   Future<void> fetchComments(
     String questionId, {
     int limit = 10,
     bool reset = false,
   }) async {
-    if (_isLoading) return;
+    if (!reset && (_isLoading || !_hasMore)) return;
 
+    final int requestToken = ++_fetchRequestToken;
     _isLoading = true;
-    notifyListeners();
+    _errorMessage = null;
+
+    if (reset) {
+      _comments.clear();
+      _lastVisible = null;
+      _hasMore = true;
+    }
+    _safeNotify();
 
     try {
-      if (reset) {
-        _comments.clear();
-        _lastVisible = null;
-        _hasMore = true;
+      final body = <String, dynamic>{
+        'questionId': questionId,
+        'limit': limit,
+        if (_lastVisible != null && _lastVisible!.isNotEmpty)
+          'lastVisible': _lastVisible,
+      };
+
+      final response = await apiService.post(Endpoints.getComments, body);
+      if (requestToken != _fetchRequestToken) return;
+
+      final data = ApiService.tryDecodeJsonMap(response.body);
+      if (ApiService.isSuccessStatus(response.statusCode) && data != null) {
+        final fetchedComments = ModelParsers.asMapList(
+          data['comments'],
+        ).map(Comment.fromMap).toList();
+
+        if (fetchedComments.isNotEmpty) {
+          _lastVisible = ModelParsers.asNullableString(data['lastVisible']);
+          final existingIds = _comments.map((c) => c.id).toSet();
+          _comments.addAll(
+            fetchedComments.where((c) => !existingIds.contains(c.id)),
+          );
+        }
+
+        if (fetchedComments.length < limit ||
+            _lastVisible == null ||
+            _lastVisible!.isEmpty) {
+          _hasMore = false;
+        }
+      } else {
+        _errorMessage = ApiService.extractErrorMessage(
+          response,
+          fallback: 'Failed to load comments.',
+        );
+        _hasMore = false;
       }
-      Map<String, dynamic> body = {"questionId": questionId, "limit": limit};
-      // Build URL with query params
-      String url = Endpoints.getComments;
-      Map<String, dynamic> lastVisibleData = {};
-      if (_lastVisible != null) lastVisibleData = {"lastVisible": _lastVisible};
-
-      if (lastVisibleData.isNotEmpty) {
-        body.addAll(lastVisibleData);
-      }
-
-      final response = await apiService.post(url, body);
-
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-
-      final List<Comment> fetchedComments = (data['comments'] as List)
-          .map((e) => Comment.fromMap(e))
-          .toList();
-
-      if (fetchedComments.isNotEmpty) {
-        _lastVisible = data['lastVisible'];
-        _comments.addAll(fetchedComments);
-      }
-
-      if (fetchedComments.length < limit) _hasMore = false;
     } catch (e) {
-      // print('Error fetching comments: $e');
+      if (requestToken != _fetchRequestToken) return;
+      _errorMessage = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to load comments.',
+      );
+      _hasMore = false;
+    } finally {
+      if (requestToken == _fetchRequestToken) {
+        _isLoading = false;
+        _safeNotify();
+      }
     }
-
-    _isLoading = false;
-    notifyListeners();
   }
-
-  // void setSending(bool value) {
-  //   if (isSending == value) return;
-  //   isSending = value;
-  //   notifyListeners();
-  // }
 
   /// Add a comment using ApiService
   Future<bool> postComment({
@@ -97,24 +126,21 @@ class CommentProvider extends ChangeNotifier {
     String? userRole,
     String? phone,
   }) async {
-    // print(profileImgUrl);
-    // print(userRole);
-    // print(phone);
-    // print(commentedBy);
     if (content.trim().isEmpty) {
-      showCustomMessage(context, "Comment cannot be empty", true);
+      if (context.mounted) {
+        showCustomMessage(context, 'Comment cannot be empty', true);
+      }
       return false;
     }
 
     if (_isSending) return false;
 
     _isSending = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
-      print("comment on user phone  : $phone");
       final body = {
-        'content': content,
+        'content': content.trim(),
         'commentedBy': commentedBy,
         'profileImgUrl': profileImgUrl,
         'userRole': userRole,
@@ -122,36 +148,45 @@ class CommentProvider extends ChangeNotifier {
         'questionId': questionId,
       };
 
-      final url = Endpoints.addComments;
-      final response = await apiService.post(url, body);
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final response = await apiService.post(Endpoints.addComments, body);
+      final data =
+          ApiService.tryDecodeJsonMap(response.body) ?? <String, dynamic>{};
 
-      // Add locally for instant UI update
-      _comments.insert(0, Comment.fromMap(data));
-      _commentsCount++; // update count immediately
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        showCustomMessage(context, "Comment posted Successfully", false);
-        await Future.delayed(Duration(seconds: 1));
+      if (ApiService.isSuccessStatus(response.statusCode)) {
+        _comments.insert(0, Comment.fromMap(data));
+        _commentsCount++;
+        _safeNotify();
+        if (context.mounted) {
+          showCustomMessage(context, 'Comment posted successfully', false);
+        }
+        return true;
       } else {
-        showCustomMessage(context, "Failed to post comment", true);
-        await Future.delayed(Duration(seconds: 1));
+        final serverMsg = (data['error'] ?? data['message'] ?? '')
+            .toString()
+            .trim();
+        final message = response.statusCode == 429
+            ? (serverMsg.isNotEmpty
+                  ? serverMsg
+                  : 'Comment limit reached. Try again after 4 hours.')
+            : (serverMsg.isNotEmpty ? serverMsg : 'Failed to post comment');
+        if (context.mounted) {
+          showCustomMessage(context, message, true);
+        }
+        return false;
       }
-
-      notifyListeners();
-    } catch (e) {
-      showCustomMessage(
-        context,
-        "Comment limit reached !! Try again after 4 hours",
-        true,
-      );
-      // print('Error posting comment: $e');
+    } catch (_) {
+      if (context.mounted) {
+        showCustomMessage(
+          context,
+          'Could not post comment. Please check your connection and try again.',
+          true,
+        );
+      }
       return false;
     } finally {
-      /// ✅ ALWAYS reset loader
       _isSending = false;
-      notifyListeners();
+      _safeNotify();
     }
-    return true;
   }
 
   /// Fetch the total comments count for a question
@@ -159,31 +194,42 @@ class CommentProvider extends ChangeNotifier {
     try {
       final url = Endpoints.getCommentsCount(questionId);
       final response = await apiService.get(url);
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-
-      _commentsCount = data['commentsCount'] ?? 0;
-      notifyListeners();
-    } catch (e) {
-      // print('Error fetching comments count: $e');
-    }
+      if (ApiService.isSuccessStatus(response.statusCode)) {
+        final data = ApiService.tryDecodeJsonMap(response.body);
+        if (data != null) {
+          _commentsCount = ModelParsers.asInt(data['commentsCount']);
+          _safeNotify();
+        }
+      }
+    } catch (_) {}
   }
 
   void clear() {
+    _fetchRequestToken++;
     _comments.clear();
+    commentController.clear();
     _lastVisible = null;
     _hasMore = true;
     _commentsCount = 0;
-    notifyListeners();
+    _errorMessage = null;
+    _isLoading = false;
+    _isSending = false;
+    _safeNotify();
   }
 
   void removeCommentLocally(String commentId) {
     final before = _comments.length;
-
     _comments.removeWhere((c) => c.id == commentId);
-
     if (_comments.length != before) {
       _commentsCount = _commentsCount > 0 ? _commentsCount - 1 : 0;
-      notifyListeners();
+      _safeNotify();
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    commentController.dispose();
+    super.dispose();
   }
 }

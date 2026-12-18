@@ -1,11 +1,10 @@
 import 'package:ama_legal_solutions/config/constants/app_assets_constants.dart';
 import 'package:ama_legal_solutions/custom_widgets/golden_light_theme_layout.dart';
 import 'package:ama_legal_solutions/provider/teams/team_provider.dart';
+import 'package:ama_legal_solutions/routes/app_navigation.dart';
 import 'package:ama_legal_solutions/screens/features/dark_theme/dark_meet_team_screen.dart'
     show TeamMemberCard;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
-import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart' show GoogleFonts;
 import 'package:provider/provider.dart';
 
@@ -23,10 +22,12 @@ class _LightMeetTeamScreenState extends State<LightMeetTeamScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       Provider.of<TeamProvider>(context, listen: false).fetchTeam();
     });
 
     _scrollController.addListener(() {
+      if (!mounted || !_scrollController.hasClients) return;
       final provider = Provider.of<TeamProvider>(context, listen: false);
       if (_scrollController.position.pixels >=
               _scrollController.position.maxScrollExtent - 200 &&
@@ -47,35 +48,30 @@ class _LightMeetTeamScreenState extends State<LightMeetTeamScreen> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final screenWidth = media.size.width;
-    final screenHeight = media.size.height;
     final topPadding = media.padding.top;
-
-    final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final bottomPadding = media.padding.bottom;
 
     const int crossAxisCount = 2;
     final double spacing = 16;
     final double itemWidth = (screenWidth - spacing * (crossAxisCount + 1)) / 2;
     final double itemHeight = itemWidth * 1.1;
-    final appBarHeight = screenWidth * 0.22;
+    final appBarHeight = screenWidth * 0.16;
     return Scaffold(
       extendBody: true,
-
-      // <-- IMPORTANT: make scaffold transparent so page background can extend under system UI/home indicator
-      backgroundColor: Color(0xFFF8BD00),
+      backgroundColor: const Color(0xFFFBF7EE),
 
       appBar: PreferredSize(
         preferredSize: Size.fromHeight(topPadding + appBarHeight),
         child: Container(
           padding: EdgeInsets.only(
             top: topPadding,
-            left: screenWidth * 0.04,
+            left: screenWidth * 0.02,
             right: screenWidth * 0.04,
           ),
-          decoration: BoxDecoration(
-            color: const Color.fromARGB(255, 244, 206, 83),
-            borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(screenWidth * 0.07),
-              bottomRight: Radius.circular(screenWidth * 0.07),
+          decoration: const BoxDecoration(
+            color: Color(0xFFFBF7EE),
+            border: Border(
+              bottom: BorderSide(color: Color(0xFFEAE0CD), width: 1),
             ),
           ),
           child: SizedBox(
@@ -90,9 +86,9 @@ class _LightMeetTeamScreenState extends State<LightMeetTeamScreen> {
                     width: screenWidth * 0.06,
                     height: screenWidth * 0.06,
                     fit: BoxFit.contain,
-                    color: Colors.black,
+                    color: const Color(0xFF2D2319),
                   ),
-                  onPressed: () => context.pop(),
+                  onPressed: () => AppNavigation.goBack(context),
                   splashRadius: 24,
                 ),
 
@@ -103,9 +99,9 @@ class _LightMeetTeamScreenState extends State<LightMeetTeamScreen> {
                     "Meet the Team",
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.outfit(
-                      color: Colors.black,
-                      fontSize: screenWidth * 0.065,
-                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF2D2319),
+                      fontSize: screenWidth * 0.056,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -120,63 +116,107 @@ class _LightMeetTeamScreenState extends State<LightMeetTeamScreen> {
         child: Consumer<TeamProvider>(
           builder: (context, provider, _) {
             final members = provider.members;
-            final hasMore = provider.hasMore;
+            final isLoading = provider.isLoading;
 
             return SafeArea(
-              child: CustomScrollView(
-                controller: _scrollController,
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  // iOS-style frosted AppBar
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      spacing,
-                      spacing,
-                      spacing,
-                      bottomPadding + spacing,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: Wrap(
-                        spacing: spacing,
-                        runSpacing: spacing,
-                        alignment: members.length % 2 == 1
-                            ? WrapAlignment.center
-                            : WrapAlignment.start,
-                        children: [
-                          for (int i = 0; i < members.length; i++)
-                            SizedBox(
-                              width: itemWidth,
-                              height: itemHeight,
-                              child: TeamMemberCard(
-                                member: members[i],
-                                isLight: true,
-                              ),
-                            ),
-
-                          // Loader at the end if fetching more
-                          if (hasMore)
-                            SizedBox(
-                              width: screenWidth,
-                              child: Padding(
+              child: RefreshIndicator(
+                color: const Color(0xFFE2BC42),
+                backgroundColor: Colors.white,
+                onRefresh: () => provider.fetchTeam(refresh: true),
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        spacing,
+                        spacing,
+                        spacing,
+                        bottomPadding + spacing,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: members.isEmpty && !isLoading
+                            ? Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 16,
+                                  vertical: 64,
                                 ),
                                 child: Center(
-                                  child: SizedBox(
-                                    width: 30,
-                                    height: 30,
-                                    child: CircularProgressIndicator(
-                                      color: Colors.green,
-                                    ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        provider.errorMessage ??
+                                            'No team members found',
+                                        textAlign: TextAlign.center,
+                                        style: GoogleFonts.outfit(
+                                          color: const Color(0xFF766A5C),
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                      if (provider.errorMessage != null) ...[
+                                        const SizedBox(height: 12),
+                                        ElevatedButton.icon(
+                                          onPressed: () =>
+                                              provider.fetchTeam(refresh: true),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(
+                                              0xFF2D2319,
+                                            ),
+                                            foregroundColor: const Color(
+                                              0xFFFFFBF1,
+                                            ),
+                                            elevation: 0,
+                                          ),
+                                          icon: const Icon(Icons.refresh),
+                                          label: const Text('Retry'),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
+                              )
+                            : Wrap(
+                                spacing: spacing,
+                                runSpacing: spacing,
+                                alignment: members.length % 2 == 1
+                                    ? WrapAlignment.center
+                                    : WrapAlignment.start,
+                                children: [
+                                  for (int i = 0; i < members.length; i++)
+                                    SizedBox(
+                                      width: itemWidth,
+                                      height: itemHeight,
+                                      child: TeamMemberCard(
+                                        member: members[i],
+                                        isLight: true,
+                                      ),
+                                    ),
+
+                                  if (isLoading)
+                                    SizedBox(
+                                      width: screenWidth,
+                                      child: const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                        child: Center(
+                                          child: SizedBox(
+                                            width: 30,
+                                            height: 30,
+                                            child: CircularProgressIndicator(
+                                              color: Color(0xFFE2BC42),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
-                            ),
-                        ],
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },

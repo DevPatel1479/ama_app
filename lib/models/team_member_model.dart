@@ -1,3 +1,5 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class TeamMember {
   final String id;
   final String name;
@@ -13,10 +15,10 @@ class TeamMember {
 
   factory TeamMember.fromJson(Map<String, dynamic> json) {
     return TeamMember(
-      id: json['id'] ?? '',
-      name: json['name'] ?? '',
-      position: json['position'] ?? '',
-      image: json['image'] ?? '',
+      id: ModelParsers.asString(json['id']),
+      name: ModelParsers.asString(json['name']),
+      position: ModelParsers.asString(json['position']),
+      image: ModelParsers.asString(json['image']),
     );
   }
 }
@@ -40,16 +42,14 @@ class TeamResponse {
 
   factory TeamResponse.fromJson(Map<String, dynamic> json) {
     return TeamResponse(
-      success: json['success'] ?? false,
-      page: json['page'] ?? 1,
-      limit: json['limit'] ?? 10,
-      total: json['total'] ?? 0,
-      totalPages: json['totalPages'] ?? 1,
-      data:
-          (json['data'] as List<dynamic>?)
-              ?.map((e) => TeamMember.fromJson(e))
-              .toList() ??
-          [],
+      success: ModelParsers.asBool(json['success']),
+      page: ModelParsers.asInt(json['page'], 1),
+      limit: ModelParsers.asInt(json['limit'], 10),
+      total: ModelParsers.asInt(json['total']),
+      totalPages: ModelParsers.asInt(json['totalPages'], 1),
+      data: ModelParsers.asMapList(
+        json['data'],
+      ).map(TeamMember.fromJson).toList(),
     );
   }
 }

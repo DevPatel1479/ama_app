@@ -1,76 +1,11 @@
-// import 'package:flutter/material.dart';
-
-// /// Top header layout with linear gradient background
-// /// followed by scrollable child content.
-// class GradientTopLayout extends StatelessWidget {
-//   final Widget? headerContent;
-//   final Widget child;
-//   final String? screenName;
-//   final Widget? fixedPositionWidget;
-
-//   const GradientTopLayout({
-//     Key? key,
-//     this.headerContent,
-//     required this.child,
-//     this.screenName,
-//     this.fixedPositionWidget,
-//   }) : super(key: key);
-
-//   @override
-//   Widget build(BuildContext context) {
-//     final sh = MediaQuery.of(context).size.height;
-
-//     return Stack(
-//       children: [
-//         // Fixed gradient background
-//         Container(
-//           height: sh,
-//           decoration: const BoxDecoration(
-//             gradient: LinearGradient(
-//               begin: Alignment.topCenter,
-//               end: Alignment.bottomCenter,
-//               colors: [Color(0xFFF8BD00), Color(0xFFFFFFFF)],
-//               stops: [0.0, 0.406],
-//             ),
-//           ),
-//         ),
-//         if (screenName == "home")
-//           Column(
-//             children: [
-//               if (headerContent != null)
-//                 SafeArea(child: Center(child: headerContent)),
-
-//               if (fixedPositionWidget != null) fixedPositionWidget!,
-
-//               Expanded(child: SingleChildScrollView(child: child)),
-//             ],
-//           )
-//         else
-//           // Scrollable header + content
-//           SingleChildScrollView(
-//             child: Column(
-//               children: [
-//                 // Header section
-//                 if (headerContent != null)
-//                   Padding(
-//                     padding: const EdgeInsets.symmetric(vertical: 24.0),
-//                     child: SafeArea(child: Center(child: headerContent)),
-//                   ),
-
-//                 // Main content
-//                 child,
-//               ],
-//             ),
-//           ),
-//       ],
-//     );
-//   }
-// }
-
+import 'package:ama_legal_solutions/provider/theme/theme_provider.dart';
+import 'package:ama_legal_solutions/screens/roles/user/home_sections/home_style.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:ama_legal_solutions/provider/theme/theme_provider.dart';
 
+/// Shared background wrapper used across Light screens.
+/// Styled with the Home theme canvas: Espresso Refined (#FBF7EE) in light mode
+/// and Night Desk (#121417) in dark mode.
 class GradientTopLayout extends StatelessWidget {
   final Widget? headerContent;
   final Widget child;
@@ -79,43 +14,27 @@ class GradientTopLayout extends StatelessWidget {
   final bool? keepExpanded;
 
   const GradientTopLayout({
-    Key? key,
+    super.key,
     this.headerContent,
     required this.child,
     this.screenName,
     this.fixedPositionWidget,
     this.keepExpanded,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
-    final sh = MediaQuery.of(context).size.height;
     final isDarkMode = context.watch<ThemeProvider>().isDarkMode;
-
-    // Define gradient for light mode
-    final lightGradient = const LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFFF8BD00), Color(0xFFFFFFFF)],
-      stops: [0.0, 0.406],
-    );
-
-    // Define color/gradient for dark mode
-    final darkColor = const Color(0xFF171717);
+    final p = HomePalette(isDarkMode);
 
     return Stack(
       children: [
-        // Animated background (gradient or solid)
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 400),
-          height: sh,
-          decoration: BoxDecoration(
-            gradient: isDarkMode ? null : lightGradient,
-            color: isDarkMode ? darkColor : null,
+        Positioned.fill(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            color: p.canvas,
           ),
         ),
-
-        // Scrollable content
         if (screenName == "home")
           Column(
             children: [

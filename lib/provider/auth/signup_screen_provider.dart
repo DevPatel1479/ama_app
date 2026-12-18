@@ -1,10 +1,15 @@
-import 'dart:convert';
-
 import 'package:ama_legal_solutions/api/api_service.dart';
 import 'package:ama_legal_solutions/api/endpoints.dart';
 import 'package:flutter/material.dart';
 
 class SignupProvider extends ChangeNotifier {
+  final ApiService _apiService;
+
+  SignupProvider({ApiService? apiService})
+    : _apiService = apiService ?? ApiService();
+
+  bool _disposed = false;
+
   // Fields
   String fullName = '';
   String email = '';
@@ -12,7 +17,7 @@ class SignupProvider extends ChangeNotifier {
   String selectedState = '';
   String queries = '';
   String sourceReference = '';
-  String otherSource = ''; // For "Other" input
+  String otherSource = '';
 
   // Error messages
   String? fullNameError;
@@ -26,12 +31,16 @@ class SignupProvider extends ChangeNotifier {
 
   // API result message
   String? resultMessage;
-
   bool isError = false;
 
-  String countryCode = "+91";
-
+  String countryCode = '+91';
   String get getSelectedCountryCode => countryCode;
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
   String normalizeCountryCode(String code) {
     return code.replaceAll(RegExp(r'[^0-9]'), '');
@@ -39,143 +48,162 @@ class SignupProvider extends ChangeNotifier {
 
   void setCountryCode(String code) {
     countryCode = code;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setMessage(String message, bool error) {
     resultMessage = message;
     isError = error;
-    notifyListeners();
+    _safeNotify();
   }
 
-  // Setters
   void setFullName(String value) {
     fullName = value;
     fullNameError = null;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setEmail(String value) {
     email = value;
     emailError = null;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setPhoneNumber(String value) {
     phoneNumber = value;
     phoneError = null;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setState(String value) {
     selectedState = value;
     stateError = null;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setQueries(String value) {
     queries = value;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setSourceReference(String value) {
     sourceReference = value;
+    if (value != 'Other') {
+      otherSource = '';
+    }
     sourceError = null;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setOtherSource(String value) {
     otherSource = value;
     sourceError = null;
-    notifyListeners();
+    _safeNotify();
   }
 
-  // Validate the form
   bool validateForm() {
     bool isValid = true;
 
-    // Clear previous errors
     fullNameError = null;
     emailError = null;
     phoneError = null;
     stateError = null;
     sourceError = null;
 
-    if (fullName.isEmpty) {
-      fullNameError = "Full Name is required";
+    if (fullName.trim().isEmpty) {
+      fullNameError = 'Full Name is required';
       isValid = false;
     }
 
-    if (email.isEmpty) {
-      emailError = "Email is required";
+    final trimmedEmail = email.trim();
+    if (trimmedEmail.isEmpty) {
+      emailError = 'Email is required';
       isValid = false;
-    } else if (!RegExp(r"^[\w-\.]+@([\w-]+\.)+[\w]{2,4}$").hasMatch(email)) {
-      emailError = "Invalid email format";
+    } else if (!RegExp(
+      r'^[\w.+\-]+@([\w\-]+\.)+[A-Za-z]{2,}$',
+    ).hasMatch(trimmedEmail)) {
+      emailError = 'Please enter a valid email address';
       isValid = false;
     }
 
-    if (phoneNumber.isEmpty) {
-      phoneError = "Phone number is required";
+    final trimmedPhone = phoneNumber.trim();
+    if (trimmedPhone.isEmpty) {
+      phoneError = 'Phone number is required';
       isValid = false;
-    } else if (!RegExp(r"^\d{10}$").hasMatch(phoneNumber)) {
-      phoneError = "Phone number must be 10 digits";
+    } else if (!RegExp(r'^\d{10}$').hasMatch(trimmedPhone)) {
+      phoneError = 'Please enter a valid 10-digit mobile number';
       isValid = false;
     }
 
     if (selectedState.isEmpty) {
-      stateError = "Please select a state";
+      stateError = 'Please select a state';
       isValid = false;
     }
 
     if (sourceReference.isEmpty) {
-      sourceError = "Please select a source";
+      sourceError = 'Please select a source';
       isValid = false;
-    } else if (sourceReference == "Other" && otherSource.isEmpty) {
-      sourceError = "Please specify the source";
+    } else if (sourceReference == 'Other' && otherSource.trim().isEmpty) {
+      sourceError = 'Please specify the source';
       isValid = false;
     }
 
-    notifyListeners();
+    _safeNotify();
     return isValid;
   }
 
-  // Fetch all form values
   Map<String, String> getFormData() {
     return {
-      "name": fullName,
-      "email": email,
-      "phone": phoneNumber,
-      "state": selectedState,
-      "query": queries,
-      "source": sourceReference == "Other" ? otherSource : sourceReference,
-      "role": "user",
+      'name': fullName.trim(),
+      'email': email.trim(),
+      'phone': phoneNumber.trim(),
+      'state': selectedState,
+      'query': queries.trim(),
+      'source': sourceReference == 'Other'
+          ? otherSource.trim()
+          : sourceReference,
+      'role': 'user',
     };
   }
 
   Future<void> submitSignup() async {
+    if (isLoading) return;
     isLoading = true;
     resultMessage = null;
-    notifyListeners();
-    // print("calling signup ...");
-    try {
-      final response = await ApiService().post(
-        Endpoints.signup,
-        getFormData(), // ✅ Use this, since it's within the same class
-      );
-      // print("Final API RESPONSE ===> ${response.body}");
+    isError = false;
+    _safeNotify();
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        setMessage("Signup successful!", false);
+    try {
+      final response = await _apiService.post(Endpoints.signup, getFormData());
+
+      if (ApiService.isSuccessStatus(response.statusCode)) {
+        setMessage('Signup successful!', false);
       } else {
-        // Show message from server response, like "User already exists"
-        final body = jsonDecode(response.body);
-        setMessage(body['message'] ?? "Unknown error", true);
+        setMessage(
+          ApiService.extractErrorMessage(
+            response,
+            fallback: 'Signup failed. Please try again.',
+          ),
+          true,
+        );
       }
     } catch (e) {
-      setMessage("Signup failed: ${e.toString()}", true);
+      setMessage(
+        ApiService.friendlyError(
+          e,
+          fallback: 'Signup failed. Please try again.',
+        ),
+        true,
+      );
     } finally {
       isLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

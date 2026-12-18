@@ -1,19 +1,20 @@
-import 'dart:convert';
 import 'package:ama_legal_solutions/api/api_service.dart';
 import 'package:ama_legal_solutions/api/endpoints.dart';
+import 'package:ama_legal_solutions/models/model_parsers.dart';
 import 'package:ama_legal_solutions/models/team_member_model.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 class TeamProvider extends ChangeNotifier {
   final ApiService apiService;
 
   TeamProvider({required this.apiService});
 
-  List<TeamMember> _members = [];
+  bool _disposed = false;
+  final List<TeamMember> _members = [];
   List<TeamMember> get members => _members;
 
   int _page = 1;
-  int _limit = 10;
+  final int _limit = 10;
   int _totalPages = 1;
 
   bool _isLoading = false;
@@ -21,6 +22,15 @@ class TeamProvider extends ChangeNotifier {
 
   bool _hasMore = true;
   bool get hasMore => _hasMore;
+
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
   /// Fetch team members with pagination
   Future<void> fetchTeam({bool refresh = false}) async {
@@ -30,43 +40,60 @@ class TeamProvider extends ChangeNotifier {
       _page = 1;
       _members.clear();
       _hasMore = true;
+      _errorMessage = null;
     }
 
     if (!_hasMore) return;
 
     _isLoading = true;
-    notifyListeners();
+    _errorMessage = null;
+    _safeNotify();
 
     try {
       final url = '${Endpoints.getTeamMembers}?page=$_page&limit=$_limit';
       final response = await apiService.get(url);
 
-      if (response.statusCode == 200) {
-        final jsonData = json.decode(response.body);
+      if (ApiService.isSuccessStatus(response.statusCode)) {
+        final jsonData = ApiService.tryDecodeJsonMap(response.body);
+        if (jsonData != null) {
+          final fetchedMembers = ModelParsers.asMapList(
+            jsonData['data'],
+          ).map(TeamMember.fromJson).toList();
 
-        // Extract data list from API response
-        final List<dynamic> dataList = jsonData['data'] ?? [];
+          final existingIds = _members.map((m) => m.id).toSet();
+          _members.addAll(
+            fetchedMembers.where((m) => !existingIds.contains(m.id)),
+          );
 
-        // Map to TeamMember model
-        final List<TeamMember> fetchedMembers = dataList
-            .map((e) => TeamMember.fromJson(e))
-            .toList();
-
-        _members.addAll(fetchedMembers);
-
-        _totalPages = jsonData['totalPages'] ?? 1;
-        _hasMore = _page < _totalPages;
-        _page++;
+          _totalPages = ModelParsers.asInt(jsonData['totalPages'], 1);
+          _hasMore = _page < _totalPages && fetchedMembers.isNotEmpty;
+          _page++;
+        } else {
+          _errorMessage = 'Unexpected server response.';
+          _hasMore = false;
+        }
       } else {
-        throw Exception(
-          'Failed to load team data. Status code: ${response.statusCode}',
+        _errorMessage = ApiService.extractErrorMessage(
+          response,
+          fallback: 'Failed to load team data.',
         );
+        _hasMore = false;
       }
     } catch (e) {
-      debugPrint("Error fetching team: $e");
+      _errorMessage = ApiService.friendlyError(
+        e,
+        fallback: 'Failed to load team data.',
+      );
+      _hasMore = false;
+    } finally {
+      _isLoading = false;
+      _safeNotify();
     }
+  }
 
-    _isLoading = false;
-    notifyListeners();
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

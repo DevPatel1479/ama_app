@@ -1,3 +1,5 @@
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class ResolveQueryModel {
   final bool success;
   final String message;
@@ -6,12 +8,11 @@ class ResolveQueryModel {
   ResolveQueryModel({required this.success, required this.message, this.data});
 
   factory ResolveQueryModel.fromJson(Map<String, dynamic> json) {
+    final dataMap = ModelParsers.asMap(json['data']);
     return ResolveQueryModel(
-      success: json['success'] ?? false,
-      message: json['message'] ?? '',
-      data: json['data'] != null
-          ? ResolveQueryData.fromJson(Map<String, dynamic>.from(json['data']))
-          : null,
+      success: ModelParsers.asBool(json['success']),
+      message: ModelParsers.asString(json['message']),
+      data: dataMap != null ? ResolveQueryData.fromJson(dataMap) : null,
     );
   }
 }
@@ -34,15 +35,14 @@ class ResolveQueryData {
   });
 
   factory ResolveQueryData.fromJson(Map<String, dynamic> json) {
+    final resolvedByMap = ModelParsers.asMap(json['resolved_by']) ?? const {};
     return ResolveQueryData(
-      queryId: json['queryId'] ?? '',
-      parentDocId: json['parentDocId'],
-      status: json['status'] ?? 'pending',
-      resolvedAt: json['resolved_at'] ?? 0,
-      resolvedBy: ResolvedBy.fromJson(
-        Map<String, dynamic>.from(json['resolved_by']),
-      ),
-      remarks: json['remarks'],
+      queryId: ModelParsers.asString(json['queryId'] ?? json['id']),
+      parentDocId: ModelParsers.asNullableString(json['parentDocId']),
+      status: ModelParsers.asString(json['status'], 'pending'),
+      resolvedAt: ModelParsers.asInt(json['resolved_at'] ?? json['resolvedAt']),
+      resolvedBy: ResolvedBy.fromJson(resolvedByMap),
+      remarks: ModelParsers.asNullableString(json['remarks']),
     );
   }
 }
@@ -56,9 +56,9 @@ class ResolvedBy {
 
   factory ResolvedBy.fromJson(Map<String, dynamic> json) {
     return ResolvedBy(
-      role: json['role'] ?? '',
-      phone: json['phone'],
-      name: json['name'],
+      role: ModelParsers.asString(json['role']),
+      phone: ModelParsers.asNullableString(json['phone']),
+      name: ModelParsers.asNullableString(json['name']),
     );
   }
 }

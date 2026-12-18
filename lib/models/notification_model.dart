@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class NotificationModel {
   final String id;
   final String title;
@@ -19,22 +21,25 @@ class NotificationModel {
 
   factory NotificationModel.fromMap(Map<String, dynamic> map) {
     return NotificationModel(
-      id: map['id'] ?? '',
-      title: map['title'] ?? '',
-      body: map['body'] ?? '',
-      timestamp: map['timestamp'] ?? 0,
-      sentBy: map['sent_by'],
-      topics: map['topics'] != null
-          ? List<String>.from(map['topics'])
-          : <String>[],
+      id: ModelParsers.asString(map['id']),
+      title: ModelParsers.asString(map['title']),
+      body: ModelParsers.asString(map['body']),
+      timestamp: ModelParsers.asInt(map['timestamp']),
+      sentBy: ModelParsers.asNullableString(map['sent_by']),
+      topics: ModelParsers.asStringList(map['topics']),
     );
   }
 
   static List<NotificationModel> fromJsonList(String jsonStr) {
-    final data = json.decode(jsonStr);
-    if (data['data'] == null) return [];
-    return List<NotificationModel>.from(
-      data['data'].map((item) => NotificationModel.fromMap(item)),
-    );
+    try {
+      final decoded = json.decode(jsonStr);
+      final map = ModelParsers.asMap(decoded);
+      if (map == null) return [];
+      return ModelParsers.asMapList(
+        map['data'],
+      ).map(NotificationModel.fromMap).toList();
+    } catch (_) {
+      return [];
+    }
   }
 }

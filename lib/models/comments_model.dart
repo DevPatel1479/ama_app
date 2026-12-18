@@ -1,4 +1,6 @@
 // models/comment_model.dart
+import 'package:ama_legal_solutions/models/model_parsers.dart';
+
 class Comment {
   final String id;
   final String commentedBy;
@@ -22,14 +24,14 @@ class Comment {
 
   factory Comment.fromMap(Map<String, dynamic> map) {
     return Comment(
-      id: map['id'] as String,
-      commentedBy: map['commentedBy'] as String,
-      userRole: map['userRole'] as String?,
-      phone: map['phone'] as String?,
-      commentsCount: map["commentsCount"] as int?,
-      profileImgUrl: map['profileImgUrl'] as String?,
-      content: map['content'] as String,
-      timestamp: (map['timestamp'] as num).toInt(),
+      id: ModelParsers.asString(map['id']),
+      commentedBy: ModelParsers.asString(map['commentedBy']),
+      userRole: ModelParsers.asNullableString(map['userRole']),
+      phone: ModelParsers.asNullableString(map['phone']),
+      commentsCount: ModelParsers.asNullableInt(map['commentsCount']),
+      profileImgUrl: ModelParsers.asNullableString(map['profileImgUrl']),
+      content: ModelParsers.asString(map['content']),
+      timestamp: ModelParsers.asEpochMillis(map['timestamp']),
     );
   }
 

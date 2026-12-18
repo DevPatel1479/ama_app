@@ -1,12 +1,10 @@
 import 'package:ama_legal_solutions/config/constants/app_assets_constants.dart';
 import 'package:ama_legal_solutions/db/storage/local/local_storage_helper.dart';
-import 'package:ama_legal_solutions/provider/user_role/user_role_provider.dart';
 import 'package:ama_legal_solutions/routes/app_paths_screen.dart';
-import 'package:ama_legal_solutions/utils/global_notifiers.dart';
+import 'package:ama_legal_solutions/screens/roles/user/home_sections/home_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 
 class AcceptPoliciesScreen extends StatefulWidget {
   final bool isDark;
@@ -19,62 +17,74 @@ class AcceptPoliciesScreen extends StatefulWidget {
 class _AcceptPoliciesScreenState extends State<AcceptPoliciesScreen> {
   bool _acceptedPrivacy = false;
   bool _acceptedTerms = false;
+  bool _isSubmitting = false;
+
+  Future<void> _handleContinue() async {
+    if (_isSubmitting || !(_acceptedPrivacy && _acceptedTerms)) return;
+    setState(() => _isSubmitting = true);
+    try {
+      await LocalStorageHelper.saveBool("isAcceptedPolicy", true);
+
+      if (!mounted) return;
+      context.go(AppPathsForScreen.logInPath);
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final bool canContinue = _acceptedPrivacy && _acceptedTerms;
+    final bool canContinue =
+        _acceptedPrivacy && _acceptedTerms && !_isSubmitting;
     final size = MediaQuery.of(context).size;
 
-    // Theme colors
-    final Color bgColor = widget.isDark
-        ? const Color(0xFF1A1107)
-        : const Color(0xFFEAE6DB);
-    final Color cardColor = widget.isDark
-        ? const Color(0xFF1A1107)
-        : const Color(0xFFEAE6DB);
-    final Color textColor = widget.isDark ? Colors.grey[200]! : Colors.black87;
-    final Color accentColor = Colors.blueAccent;
-    final Color disabledColor = widget.isDark
-        ? Colors.grey[700]!
-        : Colors.grey[400]!;
+    // Theme colors (Espresso Refined / Night Desk)
+    final p = HomePalette(widget.isDark);
+    final Color bgColor = p.canvas;
+    final Color cardColor = p.surface;
+    final Color textColor = p.textPrimary;
+    final Color accentColor = p.accent;
+    final Color disabledColor = p.border;
 
-    // ✅ System bar visibility fix
-    SystemChrome.setSystemUIOverlayStyle(
-      SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: bgColor,
-        statusBarIconBrightness: widget.isDark
-            ? Brightness.light
-            : Brightness.dark,
-        systemNavigationBarIconBrightness: widget.isDark
-            ? Brightness.light
-            : Brightness.dark,
-      ),
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: bgColor,
+      statusBarIconBrightness: widget.isDark
+          ? Brightness.light
+          : Brightness.dark,
+      statusBarBrightness: widget.isDark ? Brightness.dark : Brightness.light,
+      systemNavigationBarIconBrightness: widget.isDark
+          ? Brightness.light
+          : Brightness.dark,
     );
 
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: SafeArea(
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // 🟢 Center logo
-            Center(
-              child: Image.asset(
-                widget.isDark
-                    ? AppAssets.appLogoWithText2
-                    : AppAssets.lightAppLogo,
-                width: size.width * 0.55,
-                fit: BoxFit.contain,
-                // color: !(widget.isDark) ? Colors.black : null,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
+        backgroundColor: bgColor,
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Center logo
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Image.asset(
+                      widget.isDark
+                          ? AppAssets.appLogoWithText2
+                          : AppAssets.lightAppLogo,
+                      width: (size.width * 0.55).clamp(140.0, 260.0),
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
               ),
-            ),
 
-            // 🟣 Bottom sheet
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Container(
+              // Bottom policy acceptance card
+              Container(
                 width: double.infinity,
+                constraints: BoxConstraints(maxHeight: size.height * 0.62),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 24,
@@ -88,165 +98,161 @@ class _AcceptPoliciesScreenState extends State<AcceptPoliciesScreen> {
                   boxShadow: [
                     BoxShadow(
                       color: widget.isDark
-                          ? Colors.black.withOpacity(0.5)
-                          : Colors.grey.withOpacity(0.2),
+                          ? Colors.black.withValues(alpha: 0.5)
+                          : Colors.grey.withValues(alpha: 0.2),
                       blurRadius: 12,
                       offset: const Offset(0, -3),
                     ),
                   ],
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Before continuing, please accept our policies',
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-
-                    // 🟠 Privacy Policy (whole text clickable)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Checkbox(
-                          value: _acceptedPrivacy,
-                          onChanged: (value) =>
-                              setState(() => _acceptedPrivacy = value ?? false),
-                          activeColor: accentColor,
-                          checkColor: Colors.white,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Before continuing, please accept our policies',
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
                         ),
-                        Expanded(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.translucent,
-                            onTap: () => context.push(
-                              AppPathsForScreen.policyScreenPath,
-                            ),
-                            child: RichText(
-                              text: TextSpan(
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: 15,
-                                ),
-                                children: [
-                                  const TextSpan(text: 'I accept the '),
-                                  TextSpan(
-                                    text: 'Privacy Policy',
-                                    style: TextStyle(
-                                      color: accentColor,
-                                      decoration: TextDecoration.underline,
-                                    ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Privacy Policy
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Checkbox(
+                            value: _acceptedPrivacy,
+                            onChanged: _isSubmitting
+                                ? null
+                                : (value) => setState(
+                                    () => _acceptedPrivacy = value ?? false,
                                   ),
-                                ],
+                            activeColor: accentColor,
+                            checkColor: Colors.white,
+                          ),
+                          Expanded(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.translucent,
+                              onTap: () => context.push(
+                                AppPathsForScreen.policyScreenPath,
+                              ),
+                              child: RichText(
+                                text: TextSpan(
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 15,
+                                  ),
+                                  children: [
+                                    const TextSpan(text: 'I accept the '),
+                                    TextSpan(
+                                      text: 'Privacy Policy',
+                                      style: TextStyle(
+                                        color: accentColor,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
 
-                    // 🟣 Terms & Conditions (whole text clickable)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Checkbox(
-                          value: _acceptedTerms,
-                          onChanged: (value) =>
-                              setState(() => _acceptedTerms = value ?? false),
-                          activeColor: accentColor,
-                          checkColor: Colors.white,
-                        ),
-                        Expanded(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.translucent,
-                            onTap: () => context.push(
-                              AppPathsForScreen.termsAndConditionsPath,
-                            ),
-                            child: RichText(
-                              text: TextSpan(
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: 15,
-                                ),
-                                children: [
-                                  const TextSpan(text: 'I accept the '),
-                                  TextSpan(
-                                    text: 'Terms and Conditions',
-                                    style: TextStyle(
-                                      color: accentColor,
-                                      decoration: TextDecoration.underline,
-                                    ),
+                      // Terms & Conditions
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Checkbox(
+                            value: _acceptedTerms,
+                            onChanged: _isSubmitting
+                                ? null
+                                : (value) => setState(
+                                    () => _acceptedTerms = value ?? false,
                                   ),
-                                ],
+                            activeColor: accentColor,
+                            checkColor: Colors.white,
+                          ),
+                          Expanded(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.translucent,
+                              onTap: () => context.push(
+                                AppPathsForScreen.termsAndConditionsPath,
+                              ),
+                              child: RichText(
+                                text: TextSpan(
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 15,
+                                  ),
+                                  children: [
+                                    const TextSpan(text: 'I accept the '),
+                                    TextSpan(
+                                      text: 'Terms and Conditions',
+                                      style: TextStyle(
+                                        color: accentColor,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
 
-                    const SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
-                    // 🔵 Continue Button
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: canContinue
-                            ? () async {
-                                if (!mounted) return;
-                                final ctx = context;
-                                final userProvider = ctx.read<UserProvider>();
-                                await LocalStorageHelper.saveBool(
-                                  "isAcceptedPolicy",
-                                  true,
-                                );
-                                await LocalStorageHelper.saveString(
-                                  "userRole",
-                                  "guest",
-                                );
-
-                                await userProvider.loadUserRole();
-                                updateGlobalUserName("Guest User");
-                                updateGlobalUserEmail("guest@gmail.com");
-
-                                // ctx.pushReplacement(
-                                //   AppPathsForScreen.userHomePath,
-                                // );
-                                ctx.pushReplacement(
-                                  AppPathsForScreen.getStartedPath,
-                                );
-                              }
-                            : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: canContinue
-                              ? accentColor
-                              : disabledColor,
-                          disabledBackgroundColor: disabledColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      // Continue Button
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: canContinue ? _handleContinue : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: canContinue
+                                ? p.primaryButtonBg
+                                : disabledColor,
+                            foregroundColor: p.primaryButtonInk,
+                            disabledBackgroundColor: disabledColor,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
                           ),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        child: const Text(
-                          'Continue',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 16,
-                          ),
+                          child: _isSubmitting
+                              ? SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: p.primaryButtonInk,
+                                  ),
+                                )
+                              : Text(
+                                  'Continue',
+                                  style: TextStyle(
+                                    color: canContinue
+                                        ? p.primaryButtonInk
+                                        : p.textMuted,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 16,
+                                  ),
+                                ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
+                      const SizedBox(height: 8),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

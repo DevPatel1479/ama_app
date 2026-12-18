@@ -1,6 +1,7 @@
+import 'package:ama_legal_solutions/routes/app_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
-import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class LightTermsAndConditions extends StatelessWidget {
   const LightTermsAndConditions({super.key});
@@ -94,7 +95,7 @@ Your privacy and data security are our top priorities.
 We collect and process personal information such as your name, email, phone number, state, and profile picture only to provide our services.
 All data is encrypted and transmitted securely over HTTPS and stored on secured servers.
 
-For detailed information, please review our https://sites.google.com/view/ama-legal-solutions/home(included separately in the app and store listing).
+For detailed information, please review our Privacy Policy at https://sites.google.com/view/ama-legal-solutions/home (also included separately in the app and store listing).
 
 10. Push Notifications
 We may send you notifications through Firebase Cloud Messaging (FCM) regarding:
@@ -109,7 +110,7 @@ You may disable notifications anytime via your device settings.
 
 11. Account Termination and Data Deletion
 You may request deletion of your account and all related data at any time by contacting us:
-📞 +91 8700343611
+📞 +91 9289622596
 📧 notify@amalegalsolutions.com
 🏢 2493AP, Block G, Sushant Lok 2, Sector 57, Gurugram, Haryana 122001
 
@@ -137,7 +138,7 @@ The updated version will be available within the app, and continued use of the a
 15. Contact Information
 For questions, feedback, or concerns about these Terms, please contact us at:
 
-📞 +91 8700343611
+📞 +91 9289622596
 📧 notify@amalegalsolutions.com
 🏢 2493AP, Block G, Sushant Lok 2, Sector 57, Gurugram, Haryana 122001
 
@@ -147,39 +148,43 @@ By using the Ama Legal Solutions app, you acknowledge that you have read, unders
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFFBF7EE),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFD29F2A),
+        backgroundColor: const Color(0xFFFBF7EE),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-
         systemOverlayStyle: const SystemUiOverlayStyle(
-          statusBarColor: Color(0xFFD29F2A),
+          statusBarColor: Color(0xFFFBF7EE),
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
         ),
-
-        title: const Text(
-          'Terms & Conditions',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: const Color(0xFFEAE0CD)),
         ),
-
+        title: Text(
+          'Terms & Conditions',
+          style: GoogleFonts.outfit(
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF2D2319),
+          ),
+        ),
         centerTitle: true,
         leading: IconButton(
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          onPressed: () => AppNavigation.goBack(context),
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF2D2319)),
         ),
       ),
-
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12),
           child: SingleChildScrollView(
             child: SelectableText(
               termsText,
-              style: const TextStyle(
-                color: Colors.black87,
+              style: GoogleFonts.outfit(
+                color: const Color(0xFF5F5347),
                 fontSize: 15,
-                height: 1.5,
+                height: 1.55,
               ),
             ),
           ),
