@@ -24,6 +24,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
+const String _descriptionHint = 'Describe your query (required)...';
+const String _descriptionRequiredError =
+    'Please describe your query before sending.';
+
 /// Unified Services & Quick Help screen for Guest, User (Lead), and Client roles.
 /// Supports both Night Desk (dark) and Espresso Refined (light) themes via
 /// [HomePalette] and operates 100% on existing backend endpoints with zero DB changes.
@@ -64,6 +68,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
   String _savedPhone = '';
   bool _checkedClientServiceType = false;
   bool _isSubmittingHero = false;
+  String? _noteError;
 
   @override
   void initState() {
@@ -289,9 +294,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
       role: role.isEmpty ? 'user' : role,
       phone: phone,
       name: name.isEmpty ? 'Client' : name,
-      queryText: routeToAssignedAdvocate
-          ? '[$serviceTitle] $structuredQuery'
-          : structuredQuery,
+      queryText: routeToAssignedAdvocate ? note.trim() : structuredQuery,
       fileDispute: !routeToAssignedAdvocate,
       selectedService: serviceTitle,
       customSuccessMessage: routeToAssignedAdvocate
@@ -993,7 +996,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Step 2: Confirm details & urgency',
+                    resolvedIsClientActive
+                        ? 'Step 2: Describe your query'
+                        : 'Step 2: Confirm details & urgency',
                     style: GoogleFonts.outfit(
                       fontSize: 12.5,
                       color: p.heroMuted,
@@ -1092,25 +1097,27 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
         const SizedBox(height: 14),
 
-        // Urgency 3-pill selector (matches screenshot)
-        Row(
-          children: [
-            for (int i = 0; i < _urgencyOptions.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Expanded(
-                child: _buildUrgencyPill(
-                  label: _urgencyOptions[i],
-                  palette: p,
-                  selected: _selectedUrgency == _urgencyOptions[i],
-                  onTap: () =>
-                      setState(() => _selectedUrgency = _urgencyOptions[i]),
+        // Urgency 3-pill selector (an advocate query is sent without it)
+        if (!resolvedIsClientActive) ...[
+          Row(
+            children: [
+              for (int i = 0; i < _urgencyOptions.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: _buildUrgencyPill(
+                    label: _urgencyOptions[i],
+                    palette: p,
+                    selected: _selectedUrgency == _urgencyOptions[i],
+                    onTap: () =>
+                        setState(() => _selectedUrgency = _urgencyOptions[i]),
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
-        ),
+          ),
 
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
+        ],
 
         // Role-aware contact bar (User/Client saved contact pill vs Guest inputs)
         if (isGuest)
@@ -1184,12 +1191,18 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
         const SizedBox(height: 10),
 
-        // Short detail (optional) input (matches screenshot)
+        // Detail input: mandatory when messaging the advocate, else optional
         _heroDarkTextField(
           controller: _noteController,
-          hint: 'Short detail (optional)...',
+          hint: resolvedIsClientActive
+              ? _descriptionHint
+              : 'Short detail (optional)...',
           palette: p,
           capitalization: TextCapitalization.sentences,
+          errorText: resolvedIsClientActive ? _noteError : null,
+          onChanged: (_) {
+            if (_noteError != null) setState(() => _noteError = null);
+          },
         ),
 
         const SizedBox(height: 14),
@@ -1208,6 +1221,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 onPressed: busy
                     ? null
                     : () async {
+                        if (resolvedIsClientActive &&
+                            _noteController.text.trim().isEmpty) {
+                          setState(
+                            () => _noteError = _descriptionRequiredError,
+                          );
+                          return;
+                        }
                         setState(() => _isSubmittingHero = true);
                         try {
                           final ok = await _handleSubmit(
@@ -1352,10 +1372,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
     TextInputType keyboardType = TextInputType.text,
     TextCapitalization capitalization = TextCapitalization.none,
     List<TextInputFormatter>? formatters,
+    String? errorText,
+    ValueChanged<String>? onChanged,
   }) {
     final p = palette;
     return TextField(
       controller: controller,
+      onChanged: onChanged,
       keyboardType: keyboardType,
       textCapitalization: capitalization,
       inputFormatters: formatters,
@@ -1366,6 +1389,12 @@ class _ServicesScreenState extends State<ServicesScreen> {
         hintStyle: GoogleFonts.outfit(
           fontSize: 13,
           color: p.heroInk.withValues(alpha: 0.52),
+        ),
+        errorText: errorText,
+        // Light enough to read on the dark hero card in both themes.
+        errorStyle: GoogleFonts.outfit(
+          fontSize: 12,
+          color: const Color(0xFFFCA5A5),
         ),
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.08),
@@ -1691,6 +1720,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
   bool _isSubmitting = false;
+  String? _noteError;
 
   @override
   void initState() {
@@ -1720,6 +1750,10 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
 
   Future<void> _submit() async {
     if (_isSubmitting) return;
+    if (widget.isClientActiveService && _noteCtrl.text.trim().isEmpty) {
+      setState(() => _noteError = _descriptionRequiredError);
+      return;
+    }
     setState(() => _isSubmitting = true);
     bool popped = false;
     try {
@@ -1754,9 +1788,12 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
     TextCapitalization capitalization = TextCapitalization.none,
     List<TextInputFormatter>? formatters,
     int maxLines = 1,
+    String? errorText,
+    ValueChanged<String>? onChanged,
   }) {
     return TextField(
       controller: controller,
+      onChanged: onChanged,
       keyboardType: keyboardType,
       textCapitalization: capitalization,
       inputFormatters: formatters,
@@ -1765,6 +1802,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: GoogleFonts.outfit(fontSize: 13, color: palette.textMuted),
+        errorText: errorText,
         filled: true,
         fillColor: palette.surfaceAlt,
         isDense: true,
@@ -1975,63 +2013,67 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
 
             const SizedBox(height: 16),
 
-            // Urgency selector
-            Text(
-              'How urgent is this?',
-              style: GoogleFonts.outfit(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: palette.textMuted,
+            // Urgency selector (an advocate query is sent as plain text, without it)
+            if (!widget.isClientActiveService) ...[
+              Text(
+                'How urgent is this?',
+                style: GoogleFonts.outfit(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textMuted,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                for (int i = 0; i < widget.urgencyOptions.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => setState(
-                        () => _selectedUrgency = widget.urgencyOptions[i],
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 9,
-                          horizontal: 4,
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (int i = 0; i < widget.urgencyOptions.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setState(
+                          () => _selectedUrgency = widget.urgencyOptions[i],
                         ),
-                        decoration: BoxDecoration(
-                          color: _selectedUrgency == widget.urgencyOptions[i]
-                              ? palette.pillBg
-                              : palette.surfaceAlt,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: _selectedUrgency == widget.urgencyOptions[i]
-                                ? palette.goldHighlight
-                                : palette.border,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 9,
+                            horizontal: 4,
                           ),
-                        ),
-                        child: Text(
-                          widget.urgencyOptions[i],
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.outfit(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                          decoration: BoxDecoration(
                             color: _selectedUrgency == widget.urgencyOptions[i]
-                                ? palette.accent
-                                : palette.textSecondary,
+                                ? palette.pillBg
+                                : palette.surfaceAlt,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color:
+                                  _selectedUrgency == widget.urgencyOptions[i]
+                                  ? palette.goldHighlight
+                                  : palette.border,
+                            ),
+                          ),
+                          child: Text(
+                            widget.urgencyOptions[i],
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.outfit(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color:
+                                  _selectedUrgency == widget.urgencyOptions[i]
+                                  ? palette.accent
+                                  : palette.textSecondary,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
+              ),
 
-            const SizedBox(height: 14),
+              const SizedBox(height: 14),
+            ],
 
             // Contact confirmation or Guest quick fields
             if (widget.isGuest)
@@ -2100,13 +2142,19 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
 
             const SizedBox(height: 10),
 
-            // Optional detail
+            // Detail: mandatory when messaging the advocate, else optional
             _sheetTextField(
               controller: _noteCtrl,
-              hint: 'Short detail (optional)...',
+              hint: widget.isClientActiveService
+                  ? _descriptionHint
+                  : 'Short detail (optional)...',
               palette: palette,
               maxLines: 2,
               capitalization: TextCapitalization.sentences,
+              errorText: _noteError,
+              onChanged: (_) {
+                if (_noteError != null) setState(() => _noteError = null);
+              },
             ),
 
             const SizedBox(height: 16),

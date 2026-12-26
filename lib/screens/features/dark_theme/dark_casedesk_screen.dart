@@ -1776,10 +1776,11 @@ class _QueryCardState extends State<QueryCard> {
         ? "Last Update · $dayLabel, $timeText"
         : "Submitted · $dayLabel, $timeText";
     const int previewLimit = 80;
-    final isLongText = query.query.length > previewLimit;
+    final queryText = isClient ? query.clientDisplayText : query.query;
+    final isLongText = queryText.length > previewLimit;
     final displayedText = _isExpanded || !isLongText
-        ? query.query
-        : "${query.query.substring(0, previewLimit)}...";
+        ? queryText
+        : "${queryText.substring(0, previewLimit)}...";
 
     final isDarkTheme =
         widget.isDark || Theme.of(context).brightness == Brightness.dark;

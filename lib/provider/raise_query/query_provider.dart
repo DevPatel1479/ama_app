@@ -47,6 +47,9 @@ class QueryProvider with ChangeNotifier {
   List<QueryModel> get queries => _queries;
   String? get nextPageCursor => _nextPageCursor;
 
+  /// Cursor for the next page of [status], or null when all of it is loaded.
+  String? nextCursorFor(String status) => _nextCursorByStatus[status];
+
   List<QueryModel> get pendingQueries => _cacheByStatus['pending'] ?? const [];
   List<QueryModel> get resolvedQueries =>
       _cacheByStatus['resolved'] ?? const [];
@@ -350,7 +353,11 @@ class QueryProvider with ChangeNotifier {
         }
       }
 
-      nextCursor = ModelParsers.asNullableString(data['nextPageCursor']);
+      // The server sends a cursor even after the last page; a page that is not
+      // full means there is nothing more to load.
+      if (rawQueries.length >= limit) {
+        nextCursor = ModelParsers.asNullableString(data['nextPageCursor']);
+      }
     }
 
     return {

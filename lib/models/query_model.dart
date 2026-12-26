@@ -65,6 +65,21 @@ class QueryModel {
     this.primaryAllocAdv,
   });
 
+  /// "[Service] [URGENCY] " prefix that app versions up to 1.0.10+27 saved in
+  /// front of queries sent from the Services tab.
+  static final RegExp _servicesTabPrefix = RegExp(
+    r'^\s*\[([^\]]+)\]\s*\[(?:TODAY \(URGENT\)|THIS WEEK|FLEXIBLE)\]\s*',
+  );
+
+  /// Query text for the client, without the old Services tab prefix. Falls back
+  /// to the service name when the query was sent without a description.
+  String get clientDisplayText {
+    final match = _servicesTabPrefix.firstMatch(query);
+    if (match == null) return query;
+    final text = query.substring(match.end).trim();
+    return text.isEmpty ? match.group(1)!.trim() : text;
+  }
+
   // Helpers for safe conversion
   static String _toNonNullString(dynamic v) {
     if (v == null) return '';

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launch_background_color">#FBF7EE</color>
+    <!-- AMA gold; keep in sync with kAmaNotificationColor in Dart -->
+    <color name="ama_notification_color">#D19F2A</color>
 </resources>

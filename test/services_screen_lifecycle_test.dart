@@ -461,6 +461,11 @@ void main() {
 
     expect(queryProvider.submitCount, 1);
     expect(queryProvider.lastSelectedService, 'Loan Settlement');
+    // Consultation requests keep the urgency tag for the legal team.
+    expect(
+      queryProvider.lastQueryText,
+      '[TODAY (URGENT)] Need settlement help',
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -641,6 +646,65 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final fromSheet in [false, true]) {
+    testWidgets(
+      '5${fromSheet ? 'b' : 'a'}. Active service ${fromSheet ? 'sheet' : 'hero form'} requires a description and sends it without tags',
+      (tester) async {
+        final queryProvider = _FakeQueryProvider();
+        addTearDown(queryProvider.dispose);
+        final router = _createRouter();
+        addTearDown(router.dispose);
+        const error = 'Please describe your query before sending.';
+
+        await tester.pumpWidget(
+          await _buildServicesApp(
+            role: 'client',
+            router: router,
+            queryProvider: queryProvider,
+            clientActiveService: 'Loan Settlement',
+          ),
+        );
+        await tester.tap(find.byKey(const Key('open_services')));
+        await tester.pumpAndSettle();
+
+        if (fromSheet) {
+          final row = find.text('Negotiate & settle overdue loans');
+          await tester.scrollUntilVisible(row, 200);
+          await tester.tap(row);
+        } else {
+          await tester.tap(find.text('Continue with Loan Settlement'));
+        }
+        await tester.pumpAndSettle();
+
+        // Urgency is not sent for an active service, so it is not offered.
+        expect(find.text('Today (Urgent)'), findsNothing);
+
+        final send = find.text('Message Advocate');
+        await tester.ensureVisible(send);
+        await tester.enterText(find.byType(TextField).last, '   ');
+        await tester.tap(send);
+        await tester.pumpAndSettle();
+        expect(find.text(error), findsOneWidget);
+        expect(queryProvider.submitCount, 0);
+
+        await tester.enterText(find.byType(TextField).last, ' I have a query ');
+        await tester.pumpAndSettle();
+        expect(find.text(error), findsNothing);
+
+        await tester.ensureVisible(send);
+        await tester.tap(send);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+
+        expect(queryProvider.submitCount, 1);
+        expect(queryProvider.lastQueryText, 'I have a query');
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets(
     '6. Repeated Services navigation, focus changes, and back pops leave no dangling dependencies',

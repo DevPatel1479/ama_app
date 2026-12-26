@@ -6,6 +6,7 @@ import 'package:ama_legal_solutions/screens/roles/user/home_sections/home_legal_
 import 'package:ama_legal_solutions/screens/roles/user/home_sections/home_quick_hub.dart';
 import 'package:ama_legal_solutions/screens/roles/user/home_sections/home_style.dart';
 import 'package:ama_legal_solutions/screens/roles/user/home_sections/home_trust_sections.dart';
+import 'package:ama_legal_solutions/utils/contact_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -56,7 +57,9 @@ class HomeSections extends StatelessWidget {
         children: [
           HomeBlogHeroSlider(
             palette: p,
-            onBannerTap: (_) => openConsultation(context),
+            onBannerTap: (post) => isClient
+                ? FirmContact.openUrl(context, post.url)
+                : openConsultation(context),
           ),
           const SizedBox(height: 16),
           HomeQuickActions(palette: p),

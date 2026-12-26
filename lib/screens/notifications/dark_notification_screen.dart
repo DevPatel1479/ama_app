@@ -16,7 +16,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
-enum _NotifFilter { all, unread, ama, tips }
+enum _NotifFilter { all, unread, ama }
 
 class _NotificationGroup {
   final String label;
@@ -224,8 +224,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
         return all.where((n) => _isUnread(provider, n)).toList();
       case _NotifFilter.ama:
         return all.where(_isAmaNotification).toList();
-      case _NotifFilter.tips:
-        return all.where((n) => !_isAmaNotification(n)).toList();
     }
   }
 
@@ -663,12 +661,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   palette: palette,
                   filter: _NotifFilter.ama,
                   label: 'AMA Replies',
-                ),
-                const SizedBox(width: 8),
-                _buildFilterPill(
-                  palette: palette,
-                  filter: _NotifFilter.tips,
-                  label: 'Legal Tips',
                 ),
               ],
             ),

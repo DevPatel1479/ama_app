@@ -105,6 +105,24 @@ void main() {
   });
 
   group('QueryModel', () {
+    test('clientDisplayText hides only the old Services tab prefix', () {
+      String shown(String query) =>
+          QueryModel.fromJson({'query': query}).clientDisplayText;
+
+      expect(
+        shown('[Loan Settlement] [TODAY (URGENT)] I have a query'),
+        'I have a query',
+      );
+      expect(shown('[Loan Settlement] [THIS WEEK] Yes'), 'Yes');
+      expect(shown('[Loan Settlement] [FLEXIBLE]'), 'Loan Settlement');
+      // Text the client typed is never altered.
+      expect(
+        shown('I have a billing or payment query:'),
+        'I have a billing or payment query:',
+      );
+      expect(shown('[Note] please call me'), '[Note] please call me');
+    });
+
     test('parses valid and malformed payloads safely', () {
       final q = QueryModel.fromJson({
         'queryId': 55,

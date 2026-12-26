@@ -653,7 +653,9 @@ class _DiskCache {
 /// articles are published on https://www.amalegalsolutions.com/blog.
 class HomeBlogHeroSlider extends StatefulWidget {
   final HomePalette palette;
-  final void Function(int index)? onBannerTap;
+
+  /// Called with the blog whose cover image was tapped.
+  final void Function(HomeBlogPost post)? onBannerTap;
 
   const HomeBlogHeroSlider({
     super.key,
@@ -861,8 +863,9 @@ class _HomeBlogHeroSliderState extends State<HomeBlogHeroSlider>
                                       child: Material(
                                         color: Colors.transparent,
                                         child: InkWell(
-                                          onTap: () =>
-                                              widget.onBannerTap!(index),
+                                          onTap: () => widget.onBannerTap!(
+                                            slides[index],
+                                          ),
                                         ),
                                       ),
                                     ),

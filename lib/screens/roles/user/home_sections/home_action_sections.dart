@@ -854,26 +854,13 @@ class _ClientAskLawyerCardState extends State<_ClientAskLawyerCard>
     }
   }
 
-  String? _normalizeAdvocateName(String? raw) {
-    final trimmed = (raw ?? '').trim();
-    if (trimmed.isEmpty) return null;
-    final lower = trimmed.toLowerCase();
-    if (lower == 'null' ||
-        lower == 'none' ||
-        lower == 'n/a' ||
-        trimmed == '-') {
-      return null;
-    }
-    return trimmed;
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
     final userInfoProv = context.watch<UserInfoProvider>();
     final userInfo = userInfoProv.userInfo;
     final isLoading = userInfoProv.isLoading && userInfo == null;
-    final primaryAdvocate = _normalizeAdvocateName(userInfo?.allocAdv);
+    final primaryAdvocate = userInfo?.assignedAdvocateName;
     final showAdvocateFooter = isLoading || userInfo != null;
 
     final footerBg = p.isDark

@@ -11,8 +11,6 @@ import 'package:go_router/go_router.dart';
 class AppNavigation {
   AppNavigation._();
 
-  static const int _maxTabStackDepth = 12;
-
   /// Returns the matched path of the route directly beneath the current route,
   /// or `null` if the current route is the only route in the stack.
   static String? previousPath(BuildContext context) {
@@ -24,7 +22,11 @@ class AppNavigation {
   }
 
   /// Navigates to a main tab or top-level section (`Home`, `Services`, `AMA`,
-  /// `Casedesk`) while maintaining the route history stack.
+  /// `Casedesk`) while keeping each screen at most once in the back stack.
+  ///
+  /// Reopening a screen moves it to the top, so `Home -> Services -> AMA ->
+  /// Services` goes back as `Services -> AMA -> Home` and never shows Services
+  /// a second time.
   static void openTab(BuildContext context, String location) {
     if (!context.mounted) return;
     final router = GoRouter.of(context);
@@ -38,19 +40,40 @@ class AppNavigation {
 
     // Returning to Home cleanly resets to the root Home screen so intermediate
     // tab instances are disposed and Home remains the root destination.
-    if (targetUri.path == AppPathsForScreen.userHomePath &&
-        targetUri.queryParameters.isEmpty) {
-      router.go(AppPathsForScreen.userHomePath);
+    if (targetUri.path == AppPathsForScreen.userHomePath) {
+      router.go(location);
       return;
     }
 
-    final matches = router.routerDelegate.currentConfiguration.matches;
-    if (matches.length >= _maxTabStackDepth) {
-      router.pushReplacement(location);
+    _pushUnique(router, location);
+  }
+
+  /// Pushes [location] and, in the same update, drops any older copy of that
+  /// screen from the back stack.
+  static void _pushUnique(GoRouter router, String location) {
+    final targetPath = Uri.parse(location).path;
+    final current = router.routerDelegate.currentConfiguration;
+
+    if (!current.matches.any((m) => m.matchedLocation == targetPath)) {
+      router.push(location);
       return;
     }
 
-    router.push(location);
+    // Rebuild the stack without the older copy. If that copy was the root
+    // (e.g. the app was opened from a notification), Home becomes the root.
+    final rootIsTarget = current.matches.first.matchedLocation == targetPath;
+    var base = rootIsTarget
+        ? router.configuration.findMatch(
+            Uri.parse(AppPathsForScreen.userHomePath),
+          )
+        : router.configuration.findMatch(current.uri, extra: current.extra);
+    for (final match in current.matches.whereType<ImperativeRouteMatch>()) {
+      if (match.matchedLocation != targetPath) {
+        base = base.push(match);
+      }
+    }
+
+    router.routeInformationProvider.push<void>(location, base: base);
   }
 
   /// Safely navigates back to the previous screen.
@@ -97,7 +120,8 @@ class AppNavigation {
   }
 
   /// Opens a push-notification deep link without discarding the current stack
-  /// when the user is already inside the app.
+  /// when the user is already inside the app. Like [openTab], it never leaves
+  /// two copies of the same screen in the stack.
   static void openDeepLink(String uri) {
     if (!isAppRouterInitialized) return;
     final matches = appRouter.routerDelegate.currentConfiguration.matches;
@@ -108,7 +132,7 @@ class AppNavigation {
     if (currentPath == AppPathsForScreen.splashPath) {
       appRouter.go(uri);
     } else {
-      appRouter.push(uri);
+      _pushUnique(appRouter, uri);
     }
   }
 }

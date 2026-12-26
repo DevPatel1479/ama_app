@@ -3,6 +3,7 @@ import 'package:ama_legal_solutions/routes/app_paths_screen.dart';
 import 'package:ama_legal_solutions/routes/app_router.dart' show buildAppPage;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -235,6 +236,13 @@ class _TestPage extends StatelessWidget {
   }
 }
 
+List<String> _stackPaths(GoRouter router) => router
+    .routerDelegate
+    .currentConfiguration
+    .matches
+    .map((match) => match.matchedLocation)
+    .toList();
+
 void main() {
   testWidgets(
     'Multi-screen back chain walks Home -> Services -> AMA -> Casedesk -> Payment and back step-by-step',
@@ -285,7 +293,7 @@ void main() {
   );
 
   testWidgets(
-    'Revisiting a tab preserves the immediate previous screen on back',
+    'Revisiting a tab never repeats a screen on back and ends at Home',
     (tester) async {
       final router = _createTestRouter();
       await tester.pumpWidget(
@@ -309,13 +317,137 @@ void main() {
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      expect(find.text('Home Screen'), findsOneWidget);
+      expect(router.canPop(), isFalse);
+    },
+  );
+
+  testWidgets('Switching tabs many times keeps one copy of each screen', (
+    tester,
+  ) async {
+    final router = _createTestRouter();
+    await tester.pumpWidget(
+      MaterialApp.router(
+        routerConfig: router,
+        theme: ThemeData(platform: TargetPlatform.android),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('open_services')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 10; i++) {
+      await tester.tap(find.byKey(const Key('services_to_ama')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('ama_to_services')));
+      await tester.pumpAndSettle();
+    }
+
+    expect(_stackPaths(router), [
+      AppPathsForScreen.userHomePath,
+      AppPathsForScreen.amaPath,
+      AppPathsForScreen.amaServicesPath,
+    ]);
+  });
+
+  testWidgets(
+    'Opening a tab again with a new question replaces the older copy',
+    (tester) async {
+      final router = _createTestRouter();
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          theme: ThemeData(platform: TargetPlatform.android),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('open_ama')));
+      await tester.pumpAndSettle();
+      AppNavigation.openTab(
+        tester.element(find.text('AMA Screen')),
+        '${AppPathsForScreen.amaPath}?questionId=q1',
+      );
+      await tester.pumpAndSettle();
+
+      expect(router.state.uri.queryParameters['questionId'], 'q1');
+      expect(_stackPaths(router), [
+        AppPathsForScreen.userHomePath,
+        AppPathsForScreen.amaPath,
+      ]);
+    },
+  );
+
+  testWidgets(
+    'Revisiting the screen the app was opened on still goes back to Home',
+    (tester) async {
+      final router = _createTestRouter(
+        initialLocation: AppPathsForScreen.amaPath,
+      );
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          theme: ThemeData(platform: TargetPlatform.android),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('ama_to_services')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('services_to_ama')));
+      await tester.pumpAndSettle();
+      expect(find.text('AMA Screen'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       expect(find.text('Services Screen'), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Home Screen'), findsOneWidget);
+      expect(router.canPop(), isFalse);
     },
   );
+
+  testWidgets('Second back press on Home exits the app', (tester) async {
+    final exits = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.pop') exits.add(call.method);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    final router = _createTestRouter();
+    await tester.pumpWidget(
+      MaterialApp.router(
+        routerConfig: router,
+        theme: ThemeData(platform: TargetPlatform.android),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open_services')));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Home Screen'), findsOneWidget);
+    expect(exits, isEmpty);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Press back again to exit'), findsOneWidget);
+    expect(exits, isEmpty);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(exits, ['SystemNavigator.pop']);
+
+    await tester.pump(const Duration(seconds: 3));
+  });
 
   testWidgets(
     'Cold-start non-root screen falls back to Home on system back instead of closing app',

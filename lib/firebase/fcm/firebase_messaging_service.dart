@@ -10,7 +10,7 @@ import 'package:ama_legal_solutions/utils/notification_navigation_helper.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show WidgetsFlutterBinding;
+import 'package:flutter/material.dart' show Color, WidgetsFlutterBinding;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -18,6 +18,9 @@ const String kAmaNotificationChannelId = 'ama_legal_solutions_channel';
 const String kAmaNotificationChannelName = 'AMA Legal Solutions';
 const String kAmaNotificationChannelDescription =
     'Notifications for AMA Legal Solutions app';
+
+/// AMA gold; keep in sync with `ama_notification_color` in Android colors.xml.
+const Color kAmaNotificationColor = Color(0xFFD19F2A);
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -306,6 +309,7 @@ class FirebaseMessagingService {
             priority: Priority.high,
             showWhen: true,
             icon: '@drawable/ic_stat_ama_notification',
+            color: kAmaNotificationColor,
             styleInformation: BigTextStyleInformation(body),
           );
 

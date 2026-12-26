@@ -73,6 +73,14 @@ class UserCompleteInfoModel {
     this.remarks,
   });
 
+  /// The primary advocate's name, or null when the CRM has none (it also stores
+  /// placeholders such as "N/A").
+  String? get assignedAdvocateName {
+    final name = (allocAdv ?? '').trim();
+    const placeholders = {'', '-', 'n/a', 'none', 'null'};
+    return placeholders.contains(name.toLowerCase()) ? null : name;
+  }
+
   factory UserCompleteInfoModel.fromJson(Map<String, dynamic> json) {
     return UserCompleteInfoModel(
       email: ModelParsers.asString(json['email']),
